@@ -153,6 +153,55 @@
       "type": "object"
     },
     "JsonValue": {},
+    "ObservedResponse": {
+      "additionalProperties": false,
+      "description": "Schema verified before redaction. The digest identifies the original attachment.",
+      "properties": {
+        "operationId": {
+          "title": "Operationid",
+          "type": "string"
+        },
+        "executionId": {
+          "title": "Executionid",
+          "type": "string"
+        },
+        "attachment": {
+          "title": "Attachment",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "statusCode": {
+          "title": "Statuscode",
+          "type": "integer"
+        },
+        "mediaType": {
+          "title": "Mediatype",
+          "type": "string"
+        },
+        "redacted": {
+          "title": "Redacted",
+          "type": "boolean"
+        },
+        "body": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "operationId",
+        "executionId",
+        "attachment",
+        "sha256",
+        "statusCode",
+        "mediaType",
+        "redacted",
+        "body"
+      ],
+      "title": "ObservedResponse",
+      "type": "object"
+    },
     "Rule": {
       "additionalProperties": false,
       "properties": {
@@ -207,6 +256,17 @@
           ],
           "default": null,
           "title": "Executionstatus"
+        },
+        "observedResponse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObservedResponse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "sourceIds": {
           "items": {

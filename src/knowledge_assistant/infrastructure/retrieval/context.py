@@ -5,6 +5,7 @@ from knowledge_assistant.application.services.evidence_catalog import (
     intent,
     is_get_lookup,
     lookup_contracts,
+    requests_http_response,
 )
 from knowledge_assistant.domain.faq import (
     exact_faq_examples,
@@ -36,6 +37,16 @@ def expand_context(
         references = operation_example(contracts[0])
     example_ids = {reference["executionDocumentId"] for reference in references}
     examples = [doc for doc in scoped if doc.id in example_ids and doc.kind == "execution"]
+    if len(contracts) == 1 and requests_http_response(query.question):
+        # Reviewed examples win ties. Add at most one observed execution per status.
+        by_status = {}
+        for doc in [*examples, *scoped]:
+            if doc.kind != "execution" or doc.payload.get("responseEvidence") != "verified":
+                continue
+            response = doc.payload["observedResponse"]
+            if response["operationId"] == contracts[0].operation_id:
+                by_status.setdefault(response["statusCode"], doc)
+        examples.extend(by_status[code] for code in sorted(by_status)[:3])
     if contracts:
         if is_get_lookup(query.question) and len(contracts) == 1:
             operation = contracts[0].operation_id

@@ -30,6 +30,11 @@ def bundle_report(metadata: dict, reference: dict, documents: list[Document]) ->
         ),
         "compiledScenarios": len(scenarios),
         "executionResults": len(executions),
+        "httpResponseEvidence": dict(
+            sorted(
+                Counter(d.payload.get("responseEvidence", "unknown") for d in executions).items()
+            )
+        ),
         "executionsWithBehaviorsUrl": sum(
             (d.source.url or "").endswith("/allure/#behaviors") for d in executions
         ),

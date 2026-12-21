@@ -75,6 +75,26 @@ or a shared component cannot be reconstructed, the stored dictionary is retained
 Run Refresh Knowledge for a new corpus and matching index before activating the new
 ingestion output. The public response shape is unchanged.
 
+### Observed HTTP responses
+
+During LiveDocs ingestion, a result with one matched scenario, one linked operation
+and one recognized JSON response attachment can supply a scenario's optional
+`observedResponse`. Supported titles are `Response JSON (200)` and
+`Not Found Response JSON (404)` with the actual HTTP status. Nested steps are scanned.
+The operation link and producer naming convention provide correlation, not an HTTP trace.
+Additional labelled responses, uncertain links, non-JSON bodies, bodies above 24,000
+bytes or an absent/ambiguous schema suppress the preview. The ingestion report includes
+per-service `httpResponseEvidence` counts. Missing files referenced by the archive
+remain integrity errors.
+
+The original is validated offline against the status and JSON media schema before
+masking. The preview retains selected catalogue fields for GET /mobile-phones and
+HTTP status values. Other values are masked or omitted. The digest identifies the
+original file. The preview may no longer satisfy the schema. Execution status remains
+independent from schema validity. Body content is excluded from search text and
+model prompts. Older snapshots still work without previews. Run Refresh Knowledge
+with the real LiveDocs archives and inspect the report before deploying the pair.
+
 ## Azure Search and model synthesis
 
 Copy `.env.example` to `.env` locally and fill the commented Azure settings. Set:
