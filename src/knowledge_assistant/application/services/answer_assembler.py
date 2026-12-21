@@ -13,7 +13,7 @@ from ..contracts import (
 )
 from ..errors import AnswerAssemblyError
 from ..planning import AnswerPlan
-from .evidence_catalog import intent, policy_rules
+from .evidence_catalog import intent, policy_rules, requests_http_response
 from .request_examples import resolve_example
 
 
@@ -183,9 +183,23 @@ def assemble(
                     "wrong_source_type", "Wrong source type for scenario section"
                 )
             status = doc.payload.get("status") if doc.kind == "execution" else None
+            observed = None
+            if status and doc.payload.get("responseEvidence") == "verified":
+                candidate = doc.payload.get("observedResponse")
+                if (
+                    candidate
+                    and candidate["executionId"] == doc.payload["uuid"]
+                    and doc.payload.get("operationIds") == [candidate["operationId"]]
+                    and (not operations or candidate["operationId"] in operations)
+                ):
+                    observed = candidate
             sections.append(
                 ScenarioSection(
-                    type="scenario", content=doc.content, execution_status=status, **common
+                    type="scenario",
+                    content=doc.content,
+                    execution_status=status,
+                    observed_response=observed,
+                    **common,
                 )
             )
             if status is not None and status != "passed":
@@ -260,6 +274,12 @@ def assemble(
             "Published rules and documentation links do not prove that every rule ran at runtime.",
             False,
         )
+    if (
+        operations
+        and requests_http_response(query.question)
+        and not any(isinstance(s, ScenarioSection) and s.observed_response for s in sections)
+    ):
+        limit("No verified Allure response body was available for this operation.", False)
     priority = {"validation": 0, "api_contract": 1, "explanation": 2, "scenario": 3}
     sections.sort(key=lambda s: priority[s.type])
     return Answer(

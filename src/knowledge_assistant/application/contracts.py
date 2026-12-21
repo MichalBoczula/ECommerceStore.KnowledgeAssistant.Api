@@ -50,11 +50,25 @@ class ContractSection(Model):
     source_ids: list[str]
 
 
+class ObservedResponse(Model):
+    """Schema verified before redaction. The digest identifies the original attachment."""
+
+    operation_id: str
+    execution_id: str
+    attachment: str
+    sha256: str
+    status_code: int
+    media_type: str
+    redacted: bool
+    body: JsonValue
+
+
 class ScenarioSection(Model):
     type: Literal["scenario"]
     title: str
     content: str
     execution_status: str | None = None
+    observed_response: ObservedResponse | None = None
     source_ids: list[str]
 
 

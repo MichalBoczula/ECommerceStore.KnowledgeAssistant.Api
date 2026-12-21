@@ -8,6 +8,7 @@ from .evidence_catalog import (
     lookup_contracts,
     policy_rules,
     requests_endpoint_matrix,
+    requests_http_response,
     select_contract,
     select_policies,
 )
@@ -68,9 +69,12 @@ def plan_api_lookup(question: str, documents: list[Document], limit: int) -> Ans
             if operations.intersection(doc.payload.get("operationIds", [])):
                 if section := _validation_section(doc):
                     sections.append(section)
-    if is_get_lookup(question) and len(contracts) == 1:
+    response_requested = requests_http_response(question)
+    if (is_get_lookup(question) or response_requested) and len(contracts) == 1:
         operation = contracts[0].operation_id
         for doc in documents:
+            if response_requested and doc.payload.get("responseEvidence") != "verified":
+                continue
             if doc.kind not in {"scenario", "execution"} or not operation:
                 continue
             if operation not in doc.payload.get("operationIds", []):

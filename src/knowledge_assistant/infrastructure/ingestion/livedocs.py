@@ -20,6 +20,7 @@ from knowledge_assistant.domain.operation_schemas import (
     pointer_target,
 )
 
+from .http_examples import attach_http_examples
 from .json_source import loads
 from .relationships import relate
 from .reporting import bundle_report
@@ -327,6 +328,8 @@ def documents_from_bundle(
             if result["uuid"] in execution_ids:
                 raise ValueError("Duplicate Allure execution identity")
             execution_ids.add(result["uuid"])
+            # Link identities must be derived from this snapshot, never the input payload.
+            result.pop("operationIds", None)
             result["scenarioIds"] = sorted(
                 {
                     label["value"]
@@ -467,6 +470,7 @@ def documents_from_bundle(
                     {"value": registry},
                 )
     relate(documents)
+    attach_http_examples(documents, files)
     for document in documents:
         if document.kind == "scenario" and document.payload.get("executionDocumentIds"):
             document.source.url = allure_url

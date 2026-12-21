@@ -143,6 +143,13 @@ _OPERATION_QUESTIONS = (
 )
 
 
+def requests_http_response(question: str) -> bool:
+    normalized = " ".join(question.split())
+    return any(pattern.fullmatch(normalized) for pattern in _OPERATION_QUESTIONS) and bool(
+        re.search(r"\b(?:responses?|odpowied[zź]|odpowiedzi)\b", normalized, re.I)
+    )
+
+
 def is_get_lookup(question: str) -> bool:
     return re.fullmatch(r"(?i:GET) /[^\s?#]*", question.strip()) is not None
 
