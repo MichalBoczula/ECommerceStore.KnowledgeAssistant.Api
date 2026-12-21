@@ -8,6 +8,7 @@ from time import perf_counter
 
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
+from knowledge_assistant.domain.operation_schemas import answer_schemas
 
 from ..contracts import Answer, Query
 from ..errors import AnswerAssemblyError, DependencyUnavailableError
@@ -168,7 +169,7 @@ def checks_for(case: EvaluationCase, answer: Answer, documents: list[Document], 
                 contract.path == payload["path"],
                 contract.media_type == payload["mediaType"],
                 contract.request_schema == payload.get("requestSchema", {}),
-                contract.reference_schemas == payload.get("referenceSchemas", {}),
+                contract.reference_schemas == answer_schemas(payload),
             ]
         )
         if contract.example_origin == "unavailable":

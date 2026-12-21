@@ -194,3 +194,22 @@ def test_failed_answer_assembly_reports_a_code_without_the_message(demo):
     assert first["errorKind"] == "evidence_verification_failed"
     assert first["assemblyError"] == "invalid_citation"
     assert "private model output" not in json.dumps(report)
+
+
+def test_legacy_answer_and_evaluation_use_only_reachable_original_definitions(demo):
+    payload = next(d.payload for d in demo.corpus.documents if d.kind == "api_contract")
+    payload.pop("operationScopedSchemas", None)
+    payload["sourceOperation"] = {
+        "requestBody": {
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/A"}}}
+        }
+    }
+    payload["referenceSchemas"] = {"A": payload["requestSchema"], "Unused": {}}
+    before = demo.corpus.model_dump_json()
+    _, case, docs, answer = result(demo)
+    contract = next(s for s in answer.sections if s.type == "api_contract")
+    assert contract.reference_schemas == {"A": payload["requestSchema"]}
+    assert demo.corpus.model_dump_json() == before
+    assert checks_for(case, answer, docs, demo.corpus)["original_contracts"]
+    contract.reference_schemas.clear()
+    assert not checks_for(case, answer, docs, demo.corpus)["original_contracts"]

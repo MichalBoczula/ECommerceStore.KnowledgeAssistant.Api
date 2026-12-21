@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from knowledge_assistant.domain.models import Document
+from knowledge_assistant.domain.operation_schemas import answer_schemas
 
 from ..contracts import (
     Answer,
@@ -220,7 +221,7 @@ def assemble(
                 example_request=example,
                 example_origin=origin,
                 example_schema_valid=valid,
-                reference_schemas=payload.get("referenceSchemas", {}),
+                reference_schemas=answer_schemas(payload),
                 **_operation_fields(payload),
                 **common,
             )

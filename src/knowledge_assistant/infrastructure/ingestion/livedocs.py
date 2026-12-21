@@ -14,6 +14,11 @@ from gherkin.pickles.compiler import Compiler
 
 from knowledge_assistant.domain.api_operations import operation_actions
 from knowledge_assistant.domain.models import Corpus, Document, Source
+from knowledge_assistant.domain.operation_schemas import (
+    component_object,
+    operation_schemas,
+    pointer_target,
+)
 
 from .json_source import loads
 from .relationships import relate
@@ -141,9 +146,7 @@ def resolve_local_refs(value: object, root: dict, seen: frozenset[str] = frozens
             raise ValueError("External OpenAPI references must be bundled before ingestion")
         if ref in seen:
             return value
-        target = root
-        for part in ref[2:].split("/"):
-            target = target[part.replace("~1", "/").replace("~0", "~")]
+        target = pointer_target(root, ref)
         resolved = resolve_local_refs(target, root, seen | {ref})
         siblings = {k: resolve_local_refs(v, root, seen) for k, v in value.items() if k != "$ref"}
         return {**resolved, **siblings}
@@ -359,7 +362,11 @@ def documents_from_bundle(
         raise ValueError("An OpenAPI 3 document is required")
     operation_ids = set()
     for path, raw_item in spec["paths"].items():
-        item = resolve_local_refs(raw_item, spec)
+        try:
+            raw_item = component_object(raw_item, spec)
+            item = resolve_local_refs(raw_item, spec)
+        except ValueError as exc:
+            raise ValueError(f"OpenAPI path {path}: {exc}") from exc
         for method, operation in item.items():
             if method.lower() not in {"get", "post", "put", "patch", "delete", "head", "options"}:
                 continue
@@ -380,9 +387,11 @@ def documents_from_bundle(
                     if isinstance(entry, dict) and "value" in entry:
                         example, available = entry["value"], True
                         break
-            raw_operation = (
-                raw_item.get(method, operation) if isinstance(raw_item, dict) else operation
-            )
+            raw_operation = raw_item[method]
+            try:
+                schemas = operation_schemas(spec, raw_operation, raw_item.get("parameters", []))
+            except ValueError as exc:
+                raise ValueError(f"{method.upper()} {path}: {exc}") from exc
             raw_content = (
                 raw_operation.get("requestBody", {}).get("content", {}).get(media_type, {})
             )
@@ -405,7 +414,8 @@ def documents_from_bundle(
                 "requestSchema": definition.get("schema", {}),
                 "exampleRequest": example,
                 "operation": operation,
-                "referenceSchemas": spec.get("components", {}).get("schemas", {}),
+                "referenceSchemas": schemas,
+                "operationScopedSchemas": True,
             }
             add(
                 "api_contract",
