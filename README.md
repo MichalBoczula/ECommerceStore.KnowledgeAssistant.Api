@@ -61,6 +61,20 @@ operation. An execution passing does not establish that every published policy r
 `--strict-links` rejects any reconciliation warning. Failed ingestion leaves the prior
 corpus/report untouched. See [the ingestion runbook and pinned-source audit](docs/livedocs-ingestion.md).
 
+### Operation-level reference schemas
+
+Each API contract carries the original schema definitions reachable from its effective
+path and operation parameters, request body, response headers and response content.
+Selection follows local references across media types and composite or recursive schemas.
+An unresolved local pointer stops ingestion with the path and reference. Bundle external
+references before ingestion.
+
+For older snapshots the API filters the stored definitions when assembling an answer,
+without changing the original corpus or its hash. If the original operation is missing
+or a shared component cannot be reconstructed, the stored dictionary is retained.
+Run Refresh Knowledge for a new corpus and matching index before activating the new
+ingestion output. The public response shape is unchanged.
+
 ## Azure Search and model synthesis
 
 Copy `.env.example` to `.env` locally and fill the commented Azure settings. Set:

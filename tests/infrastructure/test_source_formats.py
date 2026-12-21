@@ -400,3 +400,51 @@ def test_explicit_null_is_an_example_but_description_only_is_not(bundle_factory,
     contract = next(d for d in docs if d.kind == "api_contract")
     assert contract.payload["exampleRequest"] is None
     assert contract.payload["hasDocumentedExample"] is available
+
+
+def test_operation_schemas_are_scoped_before_hydration(bundle_factory):
+    def response(name):
+        return {
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/" + name}}}
+        }
+
+    schemas = {
+        "Phone": {"properties": {"price": {"$ref": "#/components/schemas/Money"}}},
+        "Money": {"type": "number"},
+        "Problem": {"properties": {"errors": {"items": {"$ref": "#/components/schemas/Error"}}}},
+        "Error": {"type": "string"},
+        "Create": {"type": "object"},
+    }
+    spec = {
+        "openapi": "3.0.3",
+        "paths": {
+            "/mobile-phones": {
+                "get": {
+                    "operationId": "Read",
+                    "responses": {
+                        "200": response("Phone"),
+                        "400": response("Problem"),
+                        "500": response("Problem"),
+                    },
+                },
+                "post": {
+                    "operationId": "Create",
+                    "requestBody": response("Create"),
+                    "responses": {"204": {"description": "Created"}},
+                },
+            }
+        },
+        "components": {"schemas": schemas},
+    }
+    docs, _, _ = imported(bundle_factory, {"sources/openapi.json": spec})
+    contracts = {d.operation_id: d.payload for d in docs if d.kind == "api_contract"}
+    assert set(contracts["Read"]["referenceSchemas"]) == {"Phone", "Money", "Problem", "Error"}
+    assert set(contracts["Create"]["referenceSchemas"]) == {"Create"}
+    assert contracts["Read"]["sourceOperation"] == spec["paths"]["/mobile-phones"]["get"]
+
+
+def test_unknown_local_pointer_reports_path_and_reference(bundle_factory):
+    body = {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Missing"}}}}
+    spec = {"openapi": "3.0.3", "paths": {"/items": {"post": {"requestBody": body}}}}
+    with pytest.raises(ValueError, match="/items.*#/components/schemas/Missing"):
+        imported(bundle_factory, {"sources/openapi.json": spec})
