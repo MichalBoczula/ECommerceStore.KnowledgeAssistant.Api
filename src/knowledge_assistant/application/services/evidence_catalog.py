@@ -128,6 +128,21 @@ def _named_contracts(question: str, candidates: list[Document]) -> list[Document
     ]
 
 
+# Match only a single explicit operation. Keep flow, example and comparison
+# questions on the existing retrieval path.
+_ROUTE = r"(?P<method>GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (?P<path>/[^\s,?#]*?)"
+_CONTRACT_TOPIC = (
+    r"(?:(?:the |a )?(?:json |http )?responses?(?: schema| body| codes?)?"
+    r"|(?:query |request )?parameters?|status codes?|odpowied[zź]|schemat odpowiedzi"
+    r"|parametry(?: zapytania)?|kody odpowiedzi)"
+)
+_CONTRACT_ASK = r"(?:(?:give me|show(?: me)?|return|poka[zż](?: mi)?|podaj(?: mi)?) )?"
+_OPERATION_QUESTIONS = (
+    re.compile(_ROUTE + r"[, :] *" + _CONTRACT_ASK + _CONTRACT_TOPIC + r"[?.!]?", re.I),
+    re.compile(_CONTRACT_ASK + _CONTRACT_TOPIC + r" (?:for |dla )?" + _ROUTE + r"[?!]?", re.I),
+)
+
+
 def is_get_lookup(question: str) -> bool:
     return re.fullmatch(r"(?i:GET) /[^\s?#]*", question.strip()) is not None
 
@@ -136,6 +151,14 @@ def lookup_contracts(question: str, documents: list[Document]) -> list[Document]
     """Find scoped OpenAPI operations for a list, an action or an exact reference."""
     candidates = [doc for doc in documents if doc.kind == "api_contract"]
     question = " ".join(question.split())
+    for pattern in _OPERATION_QUESTIONS:
+        if match := pattern.fullmatch(question):
+            return [
+                doc
+                for doc in candidates
+                if doc.payload["method"].upper() == match["method"].upper()
+                and doc.payload["path"] == match["path"]
+            ]
     if is_get_lookup(question):
         return [
             doc

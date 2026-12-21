@@ -204,6 +204,18 @@ def test_exact_get_preserves_response_contract_and_linked_bdd(demo):
         source.id for source in answer.sources
     }
 
+    for question in (
+        "GET /mobile-phones, give me response",
+        "GET /mobile-phones: show me the response schema",
+        "show response for GET /mobile-phones?",
+        "GET /mobile-phones, pokaż mi odpowiedź",
+        "parametry dla GET /mobile-phones",
+        "get /mobile-phones status codes",
+    ):
+        result = service.query(query.model_copy(update={"question": question}))
+        assert result.answer_mode == "evidence"
+        assert result.sections[0] == contract
+
     # An execution with the wrong operation must not be used, even on the same path.
     for doc in corpus.documents:
         if doc.kind == "execution" and doc.title == "Browse phones":
