@@ -15,6 +15,7 @@ from ..errors import AnswerAssemblyError
 from ..planning import AnswerPlan
 from .evidence_catalog import intent, policy_rules, requests_http_response
 from .request_examples import resolve_example
+from .scenario_evidence import duration_ms, scenario_steps
 
 
 def _operation_fields(payload: dict) -> dict:
@@ -198,6 +199,8 @@ def assemble(
                     type="scenario",
                     content=doc.content,
                     execution_status=status,
+                    duration_ms=duration_ms(doc.payload) if doc.kind == "execution" else None,
+                    steps=scenario_steps(doc),
                     observed_response=observed,
                     **common,
                 )
