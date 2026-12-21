@@ -257,3 +257,18 @@ The published baseline API image includes the labelled synthetic demo corpus and
 
 The same local CI entry points are available in `scripts/ci.sh`.
 
+
+### GET operation evidence for BA
+
+For a pinned service and snapshot, query the exact method and route template
+(e.g. `GET /mobile-phones`). The deterministic lookup returns the contract and
+bounded evidence linked by operation ID, plus any reviewed Allure example.
+A feature without an execution has no execution status. Failed executions
+remain failures. A separate `GET /mobile-phones contract and validation`
+lookup retrieves linked validation rules.
+
+API contract sections expose the operation description, OpenAPI parameters,
+and responses keyed by status code with descriptions and media schemas.
+Resolve local schema references against `referenceSchemas`. Existing corpora
+can use saved operation data. Inherited path-level parameters require a fresh
+import if they were absent from the stored payload.

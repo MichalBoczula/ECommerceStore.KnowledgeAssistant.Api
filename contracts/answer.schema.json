@@ -72,6 +72,28 @@
           "title": "Referenceschemas",
           "type": "object"
         },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "title": "Parameters",
+          "type": "array"
+        },
+        "responses": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Responses",
+          "type": "object"
+        },
         "sourceIds": {
           "items": {
             "type": "string"

@@ -44,6 +44,9 @@ class ContractSection(Model):
     example_origin: Literal["openapi", "generated", "unavailable"]
     example_schema_valid: bool | None
     reference_schemas: dict[str, JsonValue]
+    description: str = ""
+    parameters: list[dict[str, JsonValue]] = Field(default_factory=list)
+    responses: dict[str, JsonValue] = Field(default_factory=dict)
     source_ids: list[str]
 
 

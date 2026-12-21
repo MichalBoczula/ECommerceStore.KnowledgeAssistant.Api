@@ -137,3 +137,81 @@ def test_catalog_rejects_a_missing_allure_case(demo):
     catalog = catalog_with_target("createMobilePhone", [{"scenarioId": "DEMO-missing"}])
     with pytest.raises(ValueError, match="unknown Allure scenario ID"):
         attach_faq(demo.corpus, catalog)
+
+
+def test_exact_get_preserves_response_contract_and_linked_bdd(demo):
+    operation = {
+        "operationId": "GetMobilePhones",
+        "description": "List active phones by name.",
+        "parameters": [
+            {"name": "amount", "in": "query", "required": True, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+            "200": {
+                "description": "OK",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "array", "items": {"$ref": "#/components/schemas/Phone"}}
+                    }
+                },
+            },
+            "400": {"description": "Invalid amount"},
+            "500": {"description": "Failure"},
+        },
+    }
+    spec = json.loads(demo.files["sources/openapi.json"])
+    spec["components"] = {"schemas": {"Phone": {"type": "object"}}}
+    spec["paths"]["/mobile-phones"].update(
+        get=operation,
+        parameters=[
+            {"name": "amount", "in": "query", "required": False},
+            {"name": "locale", "in": "header"},
+        ],
+    )
+    files = {
+        **demo.files,
+        "sources/openapi.json": json.dumps(spec).encode(),
+        "sources/operation-links.json": json.dumps(
+            {"GetMobilePhones": ["CAT-01"], "createMobilePhone": ["DEMO-MOBILE-001"]}
+        ).encode(),
+        "bdd/catalog.feature": b"@CAT-01\nFeature: Catalog\n  Scenario: Browse phones\n"
+        b"    Given a catalog\n    Then phones are listed\n",
+        "allure-results/catalog-result.json": json.dumps(
+            {
+                "uuid": "catalog",
+                "name": "Browse phones",
+                "status": "passed",
+                "steps": [{"name": "Then phones are listed", "status": "passed"}],
+            }
+        ).encode(),
+    }
+    corpus = demo.corpus.model_copy(
+        update={
+            "documents": documents_from_bundle(demo.metadata, files, "demo-v1", "0" * 64, "demo")
+        }
+    )
+    service = KnowledgeService(corpus, LocalRetriever(corpus), EvidencePlanner())
+    query = Query(question="GET /mobile-phones", service="products", snapshot_id="demo-v1")
+    answer = service.query(query)
+    contract = answer.sections[0]
+    assert contract.operation_id == "GetMobilePhones"
+    assert contract.description == operation["description"]
+    assert contract.parameters == [*operation["parameters"], {"name": "locale", "in": "header"}]
+    assert contract.responses == operation["responses"]
+    assert {s.execution_status for s in answer.sections[1:]} == {"passed", None}
+    assert all("Browse phones" in s.title for s in answer.sections[1:])
+    assert {i for s in answer.sections for i in s.source_ids} == {
+        source.id for source in answer.sources
+    }
+
+    # An execution with the wrong operation must not be used, even on the same path.
+    for doc in corpus.documents:
+        if doc.kind == "execution" and doc.title == "Browse phones":
+            doc.payload["status"] = "failed"
+    failed = service.query(query)
+    assert failed.status == "partial"
+    assert {s.execution_status for s in failed.sections[1:]} == {"failed", None}
+    for doc in corpus.documents:
+        if doc.kind in {"execution", "scenario"}:
+            doc.payload["operationIds"] = ["createMobilePhone"]
+    assert [s.type for s in service.query(query).sections] == ["api_contract"]
