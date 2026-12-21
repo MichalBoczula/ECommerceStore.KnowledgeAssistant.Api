@@ -239,6 +239,11 @@
       "ContractSection": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
           "exampleOrigin": {
             "enum": [
               "openapi",
@@ -281,6 +286,16 @@
             "title": "Operationid",
             "type": "string"
           },
+          "parameters": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -297,6 +312,13 @@
               "$ref": "#/components/schemas/JsonValue"
             },
             "title": "Requestschema",
+            "type": "object"
+          },
+          "responses": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Responses",
             "type": "object"
           },
           "sourceIds": {

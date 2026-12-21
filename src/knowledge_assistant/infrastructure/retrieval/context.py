@@ -1,7 +1,11 @@
 """Bounded one-hop expansion through explicit, same-snapshot operation relationships."""
 
 from knowledge_assistant.application.contracts import Query
-from knowledge_assistant.application.services.evidence_catalog import intent, lookup_contracts
+from knowledge_assistant.application.services.evidence_catalog import (
+    intent,
+    is_get_lookup,
+    lookup_contracts,
+)
 from knowledge_assistant.domain.faq import (
     exact_faq_examples,
     faq_aliases,
@@ -33,6 +37,17 @@ def expand_context(
     example_ids = {reference["executionDocumentId"] for reference in references}
     examples = [doc for doc in scoped if doc.id in example_ids and doc.kind == "execution"]
     if contracts:
+        if is_get_lookup(query.question) and len(contracts) == 1:
+            operation = contracts[0].operation_id
+            linked = [
+                d
+                for d in scoped
+                if d.kind in {"scenario", "execution"}
+                and operation
+                and operation in d.payload.get("operationIds", [])
+            ]
+            linked.sort(key=lambda d: (d.kind != "execution", d.id))
+            return list({d.id: d for d in [*contracts, *examples, *linked]}.values())[:limit]
         if not validation_requested:
             return list({d.id: d for d in [*contracts, *matched_faq, *examples]}.values())[:limit]
         operations = {doc.operation_id for doc in contracts if doc.operation_id}

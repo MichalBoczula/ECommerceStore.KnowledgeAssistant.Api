@@ -394,6 +394,7 @@ def documents_from_bundle(
             payload = {
                 "rawRequestSchema": raw_content.get("schema", {}),
                 "sourceOperation": raw_operation,
+                **({"pathParameters": item["parameters"]} if item.get("parameters") else {}),
                 "hasDocumentedExample": available,
                 "method": method.upper(),
                 "path": path,

@@ -16,6 +16,40 @@ from .evidence_catalog import intent, policy_rules
 from .request_examples import resolve_example
 
 
+def _operation_fields(payload: dict) -> dict:
+    """Hydrate from the snapshot only. Operation parameters override path defaults."""
+    operation = payload.get("operation", {})
+    parameters = {}
+    for param in [*payload.get("pathParameters", []), *operation.get("parameters", [])]:
+        if "name" in param and "in" in param:
+            parameters[param["in"], param["name"]] = param
+    # Prefer compact schema references over repeating expanded DTOs for every status.
+    raw = payload.get("sourceOperation", {}).get("responses", {})
+    responses = {}
+    for status, response in operation.get("responses", {}).items():
+        if not isinstance(response, dict) or status.startswith("x-"):
+            continue
+        entry = {"description": response.get("description", "")}
+        for media, value in response.get("content", {}).items():
+            schema = value.get("schema")
+            original = raw.get(status, {}).get("content", {}).get(media, {}).get("schema")
+            if isinstance(original, dict):
+                ref = original.get("$ref", "")
+                items = original.get("items")
+                if ref.startswith("#/components/schemas/") or (
+                    isinstance(items, dict)
+                    and items.get("$ref", "").startswith("#/components/schemas/")
+                ):
+                    schema = original
+            entry.setdefault("content", {})[media] = {} if schema is None else {"schema": schema}
+        responses[status] = entry
+    return {
+        "description": operation.get("description") or operation.get("summary", ""),
+        "parameters": list(parameters.values()),
+        "responses": responses,
+    }
+
+
 def assemble(
     query: Query,
     documents: list[Document],
@@ -187,6 +221,7 @@ def assemble(
                 example_origin=origin,
                 example_schema_valid=valid,
                 reference_schemas=payload.get("referenceSchemas", {}),
+                **_operation_fields(payload),
                 **common,
             )
         )

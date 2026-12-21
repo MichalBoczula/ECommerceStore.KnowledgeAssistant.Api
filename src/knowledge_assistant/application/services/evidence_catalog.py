@@ -128,10 +128,20 @@ def _named_contracts(question: str, candidates: list[Document]) -> list[Document
     ]
 
 
+def is_get_lookup(question: str) -> bool:
+    return re.fullmatch(r"(?i:GET) /[^\s?#]*", question.strip()) is not None
+
+
 def lookup_contracts(question: str, documents: list[Document]) -> list[Document]:
     """Find scoped OpenAPI operations for a list, an action or an exact reference."""
     candidates = [doc for doc in documents if doc.kind == "api_contract"]
     question = " ".join(question.split())
+    if is_get_lookup(question):
+        return [
+            doc
+            for doc in candidates
+            if doc.payload["method"].upper() == "GET" and doc.payload["path"] == question[4:]
+        ]
     if requests_endpoint_matrix(question):
         return sorted(candidates, key=_route_order)
     if match := RESOURCE_ENDPOINTS.fullmatch(question):

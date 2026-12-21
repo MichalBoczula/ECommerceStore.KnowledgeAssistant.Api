@@ -4,6 +4,7 @@ from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 from ..planning import AnswerPlan, PlanSection
 from .evidence_catalog import (
     intent,
+    is_get_lookup,
     lookup_contracts,
     policy_rules,
     requests_endpoint_matrix,
@@ -67,6 +68,24 @@ def plan_api_lookup(question: str, documents: list[Document], limit: int) -> Ans
             if operations.intersection(doc.payload.get("operationIds", [])):
                 if section := _validation_section(doc):
                     sections.append(section)
+    if is_get_lookup(question) and len(contracts) == 1:
+        operation = contracts[0].operation_id
+        for doc in documents:
+            if doc.kind not in {"scenario", "execution"} or not operation:
+                continue
+            if operation not in doc.payload.get("operationIds", []):
+                continue
+            sections.append(
+                PlanSection(
+                    type="scenario",
+                    title=doc.title,
+                    text="",
+                    rule_ids=[],
+                    document_id=doc.id,
+                    generated_example_json=None,
+                    source_ids=[doc.source.id],
+                )
+            )
     limited = len(sections) > 12 or len(documents) == limit
     return AnswerPlan(
         status="partial" if limited else "answered",
