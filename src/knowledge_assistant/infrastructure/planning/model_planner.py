@@ -38,6 +38,7 @@ class RequestExample(BaseModel):
 
 class ModelPlanner:
     mode = "model"
+    context_factory = staticmethod(build_context)
 
     def __init__(self, settings: Settings, *, client=None):
         self.settings = settings
@@ -73,7 +74,7 @@ class ModelPlanner:
             ) from None
 
     def _plan(self, question: str, documents: list[Document]) -> AnswerPlan:
-        context = build_context(question, documents)
+        context = self.context_factory(question, documents)
         if not context.document_sources:
             return AnswerPlan(
                 status="not_found",

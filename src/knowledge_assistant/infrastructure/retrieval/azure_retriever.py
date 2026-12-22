@@ -55,6 +55,9 @@ class AzureRetriever:
         self.embeddings = embeddings or EmbeddingClient(settings)
 
     def search(self, query: Query, limit: int = 12) -> list[Document]:
+        return expand_context(self.raw_hits(query, limit), self.corpus, query, limit)
+
+    def raw_hits(self, query: Query, limit: int) -> list[Document]:
         try:
             return self._search(query, limit)
         except (AzureError, OpenAIError, InvalidEmbeddingError) as exc:
@@ -138,7 +141,7 @@ class AzureRetriever:
             if doc.id not in seen:
                 seen.add(doc.id)
                 docs.append(doc)
-        return expand_context(docs, self.corpus, query, limit)
+        return docs
 
     def close(self):
         self.client.close()

@@ -47,18 +47,31 @@ def main() -> None:
         command.add_argument("--cache", type=Path, default=Path(".cache/embeddings"))
         command.add_argument("--report", type=Path, default=Path(f"artifacts/{name}-report.json"))
         command.add_argument("--allow-demo", action="store_true")
-    evaluation = commands.add_parser("evaluate", help="Run a reviewed question set")
-    evaluation.add_argument("--suite", type=Path, required=True)
-    evaluation.add_argument("--corpus", type=Path, required=True)
-    evaluation.add_argument("--ingestion-report", type=Path)
+    shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument("--suite", type=Path, required=True)
+    shared.add_argument("--corpus", type=Path, required=True)
+    shared.add_argument("--ingestion-report", type=Path)
+    shared.add_argument("--case-id", action="append", default=[])
+    shared.add_argument("--retrieval-mode", choices=["local", "azure"], default="local")
+    shared.add_argument("--allow-demo", action="store_true")
+    evaluation = commands.add_parser(
+        "evaluate", parents=[shared], help="Run a reviewed question set"
+    )
     evaluation.add_argument("--report", type=Path, default=Path("artifacts/evaluation/report.json"))
     evaluation.add_argument("--summary", type=Path)
-    evaluation.add_argument("--case-id", action="append", default=[])
-    evaluation.add_argument("--retrieval-mode", choices=["local", "azure"], default="local")
     evaluation.add_argument(
         "--generation-mode", choices=["evidence", "azure", "foundry"], default="evidence"
     )
-    evaluation.add_argument("--allow-demo", action="store_true")
+    bench = commands.add_parser(
+        "benchmark", parents=[shared], help="Compare three evidence strategies"
+    )
+    bench.add_argument("--report", type=Path, default=Path("artifacts/benchmark.json"))
+    bench.add_argument("--generation-mode", choices=["evidence", "azure"], default="evidence")
+    bench.add_argument("--top-k", type=int, default=2)
+    bench.add_argument("--max-bytes", type=int, default=512000)
+    bench.add_argument("--input-usd-per-million", type=float)
+    bench.add_argument("--output-usd-per-million", type=float)
+    bench.set_defaults(summary=None)
     faq_evaluation = commands.add_parser(
         "evaluate-faq", help="Measure retrieval on unseen FAQ wording"
     )
@@ -72,6 +85,28 @@ def main() -> None:
     faq_evaluation.add_argument("--allow-demo", action="store_true")
     commands.add_parser("export-contract")
     args = parser.parse_args()
+    if args.command == "benchmark":
+        from .application.errors import DependencyUnavailableError
+        from .domain.errors import EvidenceVerificationError
+        from .infrastructure.evaluation.benchmark import run_benchmark
+
+        try:
+            report = run_benchmark(args)
+        except (
+            ValueError,
+            OSError,
+            AzureError,
+            OpenAIError,
+            DependencyUnavailableError,
+            EvidenceVerificationError,
+        ):
+            parser.error(
+                "Benchmark failed. Check source pins, limits, rates and provider configuration."
+            )
+        print(json.dumps(report["summary"], indent=2))
+        if report["incomplete"]:
+            raise SystemExit(1)
+        return
     if args.command == "evaluate-faq":
         from .infrastructure.evaluation.command import run_faq_evaluation
 

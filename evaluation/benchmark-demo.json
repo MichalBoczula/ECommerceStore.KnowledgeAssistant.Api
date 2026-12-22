@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "id": "benchmark-demo-v1",
+  "description": "Held-out wording for paired context comparison. Reviewed facts reuse pinned source expectations.",
+  "isDemo": true,
+  "sourcePins": [
+    {
+      "service": "products",
+      "commitSha": "0000000000000000000000000000000000000000",
+      "bundleSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "cases": [
+    {
+      "id": "flow",
+      "question": "For Create mobile phone, what happens between validation and the response?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "requiredSourcePaths": [
+          "sources/flows.json#entry-0"
+        ],
+        "textFragments": [
+          "Persist mobile phone"
+        ]
+      }
+    },
+    {
+      "id": "rules",
+      "question": "Which validation rules cover the mobile phone price, name and specifications?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "requiredSourcePaths": [
+          "sources/validation-policies.json#entry-0"
+        ],
+        "ruleTexts": [
+          "Required, nonempty text.",
+          "A number greater than zero.",
+          "Storage size and color are required."
+        ]
+      }
+    },
+    {
+      "id": "contract",
+      "question": "Which request contract should a client use to create a mobile phone?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "contracts": [
+          {
+            "operationId": "createMobilePhone",
+            "method": "POST",
+            "path": "/mobile-phones"
+          }
+        ],
+        "requiredSourcePaths": [
+          "sources/openapi.json#/paths/~1mobile-phones/post"
+        ]
+      }
+    },
+    {
+      "id": "combined",
+      "question": "For POST /mobile-phones, give the request contract and the mobile phone validation rules for price and specifications.",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "sectionTypes": [
+          "validation",
+          "api_contract"
+        ],
+        "ruleTexts": [
+          "Required, nonempty text.",
+          "A number greater than zero.",
+          "Storage size and color are required."
+        ],
+        "rulesExact": true,
+        "contracts": [
+          {
+            "operationId": "createMobilePhone",
+            "method": "POST",
+            "path": "/mobile-phones"
+          }
+        ],
+        "requiredSourcePaths": [
+          "sources/validation-policies.json#entry-0",
+          "sources/openapi.json#/paths/~1mobile-phones/post"
+        ],
+        "allowedSourcePaths": [
+          "sources/validation-policies.json#entry-0",
+          "sources/openapi.json#/paths/~1mobile-phones/post"
+        ]
+      }
+    },
+    {
+      "id": "execution",
+      "question": "Did the Reject invalid mobile phone price test pass in Allure?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "requiredSourcePaths": [
+          "allure-results/demo-result.json"
+        ],
+        "sectionTypes": [
+          "scenario"
+        ],
+        "textFragments": [
+          "\"status\": \"passed\""
+        ]
+      }
+    },
+    {
+      "id": "unsupported-dependency",
+      "question": "Does Products call Payroll to authorize a salary transfer?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "not_found"
+        ]
+      }
+    }
+  ]
+}

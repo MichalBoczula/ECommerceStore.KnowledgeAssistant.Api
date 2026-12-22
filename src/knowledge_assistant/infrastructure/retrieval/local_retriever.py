@@ -14,6 +14,9 @@ class LocalRetriever:
         self.corpus = corpus
 
     def search(self, query: Query, limit: int = 12) -> list[Document]:
+        return expand_context(self.raw_hits(query, limit), self.corpus, query, limit)
+
+    def raw_hits(self, query: Query, limit: int) -> list[Document]:
         terms = tokens(query.question) - FORMAT_TERMS
         faq_terms = terms - {"i", "api", "call", "endpoint", "method", "response", "route"}
         requested = intent(query.question)
@@ -41,5 +44,4 @@ class LocalRetriever:
             if doc.kind == "api_contract" and doc.payload.get("method") == "POST":
                 score += 2 if terms & {"add", "create", "new", "post"} else 0
             scored.append((score, doc))
-        hits = [doc for _, doc in sorted(scored, key=lambda x: (-x[0], x[1].id))[:limit]]
-        return expand_context(hits, self.corpus, query, limit)
+        return [doc for _, doc in sorted(scored, key=lambda x: (-x[0], x[1].id))[:limit]]
