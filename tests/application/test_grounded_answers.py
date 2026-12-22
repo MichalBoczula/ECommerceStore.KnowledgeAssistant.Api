@@ -330,3 +330,38 @@ def test_not_found_cannot_silently_publish_answer_sections(demo):
     plan.status = "not_found"
     with pytest.raises(EvidenceVerificationError, match="not-found"):
         answer(docs, plan)
+
+
+def test_checkout_keeps_contract_and_rules_exact_and_marks_failed_run(demo):
+    from knowledge_assistant.application.services.checkout_summary import summarize_checkout
+    from knowledge_assistant.domain.dependency_graph import DependencyGraph
+
+    docs, plan = prepared(demo)
+    for kind in ("scenario", "execution"):
+        doc = next(d for d in docs if d.kind == kind)
+        doc.payload["status"] = "failed"
+        plan.sections.append(
+            plan.sections[1].model_copy(
+                update={
+                    "type": "scenario",
+                    "document_id": doc.id,
+                    "source_ids": [doc.source.id],
+                    "generated_example_json": None,
+                }
+            )
+        )
+    original = answer(docs, plan)
+    result = summarize_checkout(
+        Query(service="all", snapshot_id="demo-v1", question="Explain checkout"),
+        original.model_copy(deep=True, update={"service": "all"}),
+        {"products": docs},
+        DependencyGraph(demo.corpus),
+    )
+    assert result.sections[1:] == original.sections
+    assert result.status == "partial" and not result.dependency_edges
+    assert any("direction" in item for item in result.limitations)
+    summary = result.sections[0]
+    documented, observed = summary.content.split("Test executions")
+    assert "BDD (expected)" in documented and "Allure" not in documented
+    assert "Allure" in observed and "(failed)" in observed
+    assert set(summary.source_ids) == {s.id for s in original.sources}

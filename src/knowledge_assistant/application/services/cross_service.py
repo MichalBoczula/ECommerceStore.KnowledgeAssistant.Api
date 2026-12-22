@@ -1,14 +1,16 @@
-"""Combine independently verified answers without inferring a call graph."""
+"""Combine scoped answers with verified checkout relationships."""
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
+from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Document
 
 from ..contracts import Answer, Query
 from ..errors import DependencyUnavailableError
+from .checkout_summary import summarize_checkout
 from .evidence_budget import select_evidence
 from .query_planning import SERVICE_NAMES, SearchTask, decompose, named_services
 
@@ -21,6 +23,7 @@ def search_all(
     retrieval_mode: str,
     is_demo: bool,
     limit: int,
+    graph: DependencyGraph | None = None,
 ) -> Answer:
     selected = [name for name in SERVICE_NAMES if name in available]
     named = named_services(query.question)
@@ -90,11 +93,11 @@ def search_all(
         model_used |= answer.answer_mode == "model"
         partial |= answer.status == "partial"
         limitations.extend(f"{label}: {item}" for item in answer.limitations)
-    if sections:
+    if sections and graph is None:
         limitations.append(
             "Grouping by service does not establish dependencies or execution order."
         )
-    return Answer(
+    answer = Answer(
         request_id=str(uuid4()),
         snapshot_id=query.snapshot_id,
         service="all",
@@ -107,3 +110,6 @@ def search_all(
         sources=list(sources.values()),
         limitations=limitations,
     )
+    if sections and graph is not None:
+        return summarize_checkout(query, answer, budget.documents, graph)
+    return answer

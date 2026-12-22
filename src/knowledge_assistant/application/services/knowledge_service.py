@@ -14,7 +14,7 @@ from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
-from .query_planning import SearchTask, checkout_flow, clarify
+from .query_planning import SearchTask, checkout_flow, clarify, synthesis_requested
 
 
 class KnowledgeService:
@@ -71,6 +71,7 @@ class KnowledgeService:
                 self.retriever.mode,
                 self.corpus.is_demo,
                 self._limit(body),
+                self.graph if synthesis_requested(body.question) else None,
             )
         if body.service not in available or body.operation_source_id:
             raise ResourceNotFoundError()

@@ -4,6 +4,7 @@ import re
 from hashlib import sha256
 from uuid import uuid4
 
+from knowledge_assistant.domain.dependencies import Dependency
 from knowledge_assistant.domain.dependency_graph import MAX_HOPS, DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Source
@@ -74,6 +75,34 @@ def _file(
     )
 
 
+def dependency_sources(graph: DependencyGraph, edge: Dependency) -> list[Source]:
+    caller, provider = edge.caller, edge.provider
+    refs = [
+        _file(
+            graph,
+            caller,
+            edge.caller_repository,
+            edge.caller_revision,
+            f"{call.path}#L{call.line}",
+            f"{_label(caller)} · {call.path.split('/')[-1]}:{call.line}",
+        )
+        for call in edge.calls
+    ]
+    refs.append(graph.contracts[edge.provider_document_id])
+    if edge.pact:
+        refs.append(
+            _file(
+                graph,
+                provider,
+                edge.provider_repository,
+                edge.provider_revision,
+                edge.pact.path,
+                f"Pact · {caller} → {provider}",
+            )
+        )
+    return refs
+
+
 def answer_dependencies(query: Query, graph: DependencyGraph, is_demo: bool) -> Answer:
     if query.snapshot_id != graph.snapshot or query.service != "all":
         raise EvidenceVerificationError("Dependency query escaped snapshot scope")
@@ -125,29 +154,7 @@ def answer_dependencies(query: Query, graph: DependencyGraph, is_demo: bool) -> 
         ids = []
         lines = []
         for edge in graph.links[caller, provider]:
-            refs = [
-                _file(
-                    graph,
-                    caller,
-                    edge.caller_repository,
-                    edge.caller_revision,
-                    f"{call.path}#L{call.line}",
-                    f"{_label(caller)} · {call.path.split('/')[-1]}:{call.line}",
-                )
-                for call in edge.calls
-            ]
-            refs.append(graph.contracts[edge.provider_document_id])
-            if edge.pact:
-                refs.append(
-                    _file(
-                        graph,
-                        provider,
-                        edge.provider_repository,
-                        edge.provider_revision,
-                        edge.pact.path,
-                        f"Pact · {caller} → {provider}",
-                    )
-                )
+            refs = dependency_sources(graph, edge)
             for ref in refs:
                 if ref.id in sources and sources[ref.id] != ref:
                     raise EvidenceVerificationError("Conflicting dependency citations")
