@@ -113,7 +113,8 @@ def test_independent_search_budgets_and_incomplete_results(demo, failure):
             service.query(query())
         return
     answer = service.query(query())
-    assert sorted(calls) == sorted((name, "demo-v1", 3) for name in SERVICES)
+    expected = [*SERVICES, "payments"] if failure == "empty" else SERVICES
+    assert sorted(calls) == sorted((name, "demo-v1", 3) for name in expected)
     assert answer.status == "partial"
     assert any("Payments" in item for item in answer.limitations)
     assert {s.service for s in answer.sources} == {"invoices", "products"}
@@ -244,9 +245,72 @@ def test_checkout_followups_refresh_each_service_without_reusing_old_answers(dem
     tests = service.query(
         query("Show me those tests").model_copy(update={"conversation": failure.conversation})
     )
-    assert len(searches) == 9 and {s for s, _ in searches[-3:]} == set(SERVICES)
+    assert sorted(s for s, _ in searches[6:]) == [
+        "invoices",
+        "invoices",
+        "payments",
+        "products",
+        "products",
+    ]
     assert all(
-        "AB-03" in text and "fails" in text and "those tests" in text for _, text in searches[-3:]
+        "AB-03" in text and "fails" in text and "those tests" in text for _, text in searches[6:]
     )
     assert [s.id for s in tests.sources] == ["timeout"]
     assert [s.type for s in tests.sections] == ["scenario"]
+
+
+@pytest.mark.parametrize("initial", ["empty", "rejected", "repeat", "stale", "offline"])
+def test_only_the_uncovered_step_is_retried_with_original_constraints(demo, initial, caplog):
+    corpus = corpus_for(demo)
+    unrelated = corpus.documents[-1].model_copy(deep=True)
+    unrelated.id = unrelated.source.id = "other"
+    unrelated.title = unrelated.content = "unrelated"
+    corpus.documents.append(unrelated)
+    calls = []
+    plans = []
+
+    class Retrieval:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            calls.append(body)
+            if body.service == "payments":
+                if sum(q.service == "payments" for q in calls) == 1:
+                    return [] if initial == "empty" else [unrelated]
+                if initial == "repeat":
+                    return [unrelated.model_copy(deep=True)]
+                if initial == "stale":
+                    invalid = unrelated.model_copy(deep=True)
+                    invalid.source.snapshot_id = "stale"
+                    return [invalid]
+                if initial == "offline":
+                    raise DependencyUnavailableError()
+            return [next(d for d in corpus.documents if d.source.service == body.service)]
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            plans.append(documents[0].id)
+            return super().plan(question, documents)
+
+    service = KnowledgeService(corpus, Retrieval(), Planner())
+    body = query(QUESTION + " for AB-03")
+    if initial == "stale":
+        with pytest.raises(EvidenceVerificationError):
+            service.query(body)
+        return
+    answer = service.query(body)
+    assert sorted(q.service for q in calls) == sorted([*SERVICES, "payments"])
+    pair = [q for q in calls if q.service == "payments"]
+    assert pair[0].question != pair[1].question
+    assert all(body.question in q.question and q.snapshot_id == body.snapshot_id for q in pair)
+    assert plans.count("products") == plans.count("invoices") == 1
+    assert "strategy=azure_hybrid" in caplog.text
+    assert "strategy=retry service=payments attempt=2" in caplog.text
+    assert "AB-03" not in caplog.text
+    if initial in {"repeat", "offline"}:
+        assert answer.status == "partial"
+        assert plans.count("other") == 1
+        assert {s.service for s in answer.sources} == {"invoices", "products"}
+    else:
+        assert answer.status == "answered"
+        assert {s.service for s in answer.sources} == set(SERVICES)

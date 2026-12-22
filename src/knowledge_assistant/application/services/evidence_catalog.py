@@ -134,7 +134,7 @@ _ROUTE = r"(?P<method>GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (?P<path>/[^\s,?#]
 _CONTRACT_TOPIC = (
     r"(?:(?:the |a )?(?:json |http )?responses?(?: schema| body| codes?)?"
     r"|(?:query |request )?parameters?|status codes?|odpowied[zź]|schemat odpowiedzi"
-    r"|parametry(?: zapytania)?|kody odpowiedzi)"
+    r"|parametry(?: zapytania)?|kody odpowiedzi|contract|request schema|kontrakt)"
 )
 _CONTRACT_ASK = r"(?:(?:give me|show(?: me)?|return|poka[zż](?: mi)?|podaj(?: mi)?) )?"
 _OPERATION_QUESTIONS = (
@@ -154,23 +154,24 @@ def is_get_lookup(question: str) -> bool:
     return re.fullmatch(r"(?i:GET) /[^\s?#]*", question.strip()) is not None
 
 
+def exact_route(question: str) -> tuple[str, str] | None:
+    """Only whole-operation lookups qualify. A route embedded in a flow is a constraint."""
+    text = " ".join(question.split())
+    for pattern in (*_OPERATION_QUESTIONS, re.compile(_ROUTE, re.I)):
+        if match := pattern.fullmatch(text):
+            return match["method"].upper(), match["path"]
+    return None
+
+
 def lookup_contracts(question: str, documents: list[Document]) -> list[Document]:
     """Find scoped OpenAPI operations for a list, an action or an exact reference."""
     candidates = [doc for doc in documents if doc.kind == "api_contract"]
     question = " ".join(question.split())
-    for pattern in _OPERATION_QUESTIONS:
-        if match := pattern.fullmatch(question):
-            return [
-                doc
-                for doc in candidates
-                if doc.payload["method"].upper() == match["method"].upper()
-                and doc.payload["path"] == match["path"]
-            ]
-    if is_get_lookup(question):
+    if route := exact_route(question):
         return [
             doc
             for doc in candidates
-            if doc.payload["method"].upper() == "GET" and doc.payload["path"] == question[4:]
+            if (doc.payload["method"].upper(), doc.payload["path"]) == route
         ]
     if requests_endpoint_matrix(question):
         return sorted(candidates, key=_route_order)

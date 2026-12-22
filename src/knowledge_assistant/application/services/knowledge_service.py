@@ -5,18 +5,26 @@ from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
 
 from ..contracts import Answer, Catalog, Query, Snapshot
-from ..errors import ResourceNotFoundError, SnapshotNotActiveError
+from ..errors import DependencyUnavailableError, ResourceNotFoundError, SnapshotNotActiveError
 from ..planning import AnswerPlan
 from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
 from .claim_verification import review_local, verify_edges
+from .context_expansion import expand_context
 from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
-from .evidence_catalog import requests_endpoint_matrix
+from .evidence_catalog import exact_route, lookup_contracts, requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
-from .query_planning import SearchTask, checkout_flow, clarify, synthesis_requested
+from .query_planning import (
+    SearchTask,
+    checkout_flow,
+    choose_operation,
+    clarify,
+    synthesis_requested,
+)
+from .retrieval_routing import ScopedSearch, trace
 
 
 class KnowledgeService:
@@ -62,6 +70,7 @@ class KnowledgeService:
             raise SnapshotNotActiveError()
         follow = resolve(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
         if isinstance(follow, Answer):
+            trace("clarification", body.service)
             return follow
         effective = follow.query if follow else body.model_copy(update={"conversation": None})
         answer = self._query(effective, follow)
@@ -71,33 +80,61 @@ class KnowledgeService:
         return remember(body, answer, follow, self.corpus.documents)
 
     def _query(self, body: Query, follow: FollowUp | None) -> Answer:
-        def retrieve(task: SearchTask) -> list[Document]:
-            docs = self._retrieve(task)
+        def retrieve(query: Query) -> list[Document]:
+            docs = self._retrieve(query)
             return follow.select(docs) if follow else docs
 
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
             return self._answer(task, docs, follow)
 
         available = {d.source.service for d in self.corpus.documents}
+        if body.service != "all" and (body.service not in available or body.operation_source_id):
+            raise ResourceNotFoundError()
+        if body.service == "all" and any(
+            d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents
+        ):
+            raise EvidenceVerificationError("Corpus contains mixed snapshots")
+        if exact_route(body.question):
+            matches = lookup_contracts(
+                body.question,
+                [
+                    d
+                    for d in self.corpus.documents
+                    if body.service in ("all", d.source.service)
+                    and d.source.snapshot_id == body.snapshot_id
+                ],
+            )
+            if len({d.source.service for d in matches}) != len(matches):
+                raise EvidenceVerificationError("Ambiguous operation in a single service")
+            choice = choose_operation(body, matches, self.retriever.mode, self.corpus.is_demo)
+            if isinstance(choice, Answer):
+                trace("clarification", body.service)
+                return choice
+            match = choice or (matches[0] if matches else None)
+            return self._exact(
+                SearchTask(body, match.source.service if match else body.service), match
+            )
         if body.service == "all":
-            if any(d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents):
-                raise EvidenceVerificationError("Corpus contains mixed snapshots")
             choice = (
                 None
                 if follow
                 else clarify(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
             )
             if isinstance(choice, Answer):
+                trace("clarification", body.service)
                 return choice
             if choice:
-                answer = self._single(SearchTask(body, choice.source.service, operation=choice))
-                return answer.model_copy(update={"service": "all"})
+                return self._exact(
+                    SearchTask(body, choice.source.service, operation=choice), choice
+                )
             if (
                 not follow
                 and dependency_question(body.question)
                 and not checkout_flow(body.question)
             ):
+                trace("dependency_graph", body.service)
                 return answer_dependencies(body, self.graph, self.corpus.is_demo)
+            trace(self.retriever.mode, body.service, 1)
             return search_all(
                 body,
                 available,
@@ -110,19 +147,28 @@ class KnowledgeService:
                 if synthesis_requested(body.question) and not (follow and follow.kind == "tests")
                 else None,
             )
-        if body.service not in available or body.operation_source_id:
-            raise ResourceNotFoundError()
         task = SearchTask(body, body.service)
-        return plan(task, retrieve(task))
+        trace(self.retriever.mode, body.service, 1)
+        search = ScopedSearch(task, retrieve)
+        docs = search.initial()[: self._limit(body)]
+        answer = plan(task, docs)
+        if answer.status == "not_found" and (fresh := search.retry()):
+            try:
+                return plan(task, fresh)
+            except DependencyUnavailableError:
+                return answer
+        return answer
 
-    def _single(self, task: SearchTask) -> Answer:
-        return self._answer(task, self._retrieve(task))
+    def _exact(self, task: SearchTask, match: Document | None) -> Answer:
+        trace("exact_lookup", task.service)
+        body = task.retrieval()
+        docs = expand_context([], self.corpus, body, self._limit(body)) if match else []
+        return self._answer(task, docs)
 
     def _limit(self, body: Query) -> int:
         return 50 if requests_endpoint_matrix(body.question) else self.max_candidates
 
-    def _retrieve(self, task: SearchTask) -> list[Document]:
-        body = task.retrieval()
+    def _retrieve(self, body: Query) -> list[Document]:
         documents = self.retriever.search(body, self._limit(body))
         if any(
             d.source.snapshot_id != body.snapshot_id
