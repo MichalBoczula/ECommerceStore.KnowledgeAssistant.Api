@@ -94,6 +94,15 @@ Section = Annotated[
 ]
 
 
+class DependencyEdge(Model):
+    caller: str
+    provider: str
+    method: str
+    path: str
+    operation_id: str
+    source_ids: list[str]
+
+
 class Answer(Model):
     schema_version: Literal[1] = 1
     request_id: str
@@ -101,7 +110,8 @@ class Answer(Model):
     service: str
     status: Literal["answered", "partial", "not_found"]
     answer_mode: Literal["evidence", "model"]
-    retrieval_mode: Literal["local_keyword", "azure_hybrid"]
+    retrieval_mode: Literal["local_keyword", "azure_hybrid", "dependency_graph"]
+    dependency_edges: list[DependencyEdge] = Field(default_factory=list, exclude_if=lambda v: not v)
     is_demo: bool
     sections: list[Section]
     sources: list[Source]

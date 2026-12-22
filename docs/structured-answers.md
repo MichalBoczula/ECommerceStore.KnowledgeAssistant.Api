@@ -133,3 +133,24 @@ while implementing this step.
 The implementation follows the official [OpenAI Structured Outputs documentation](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses),
 including explicit refusal/incomplete handling and the distinction between a valid
 structured shape and a semantically correct answer.
+
+## KA-06 · Dependency questions
+
+Use `service=all` and the active snapshot ID. An explicit dependency query such as
+“How does Payments depend on Products?” uses `retrievalMode=dependency_graph`.
+The catalog continues to describe the configured document search backend. Update
+clients which validate the answer enum before using the new mode.
+
+The graph is built lazily from KA-05 bindings. Breadth-first traversal returns
+one shortest directed path (up to three hops) and preserves parallel operations
+on each pair. A direct call question searches only one hop. Impact queries
+walk backwards but keep caller → provider arrows. A service-level path cannot
+establish an execution sequence, shared transaction or operation-level causality.
+
+Each optional `dependencyEdges` entry includes caller, provider, method, path,
+operation ID and source IDs. GitHub links point at the pinned caller lines or
+provider Pact. The archive digest identifies the service snapshot bundle, not
+the Git blob. Missing paths never fall back to a model. Missing requested branches
+give partial results when another branch is supported. Single-service queries
+continue through their original pipeline. The intent rules cover explicit
+English and Polish dependency questions, not general compound query planning.

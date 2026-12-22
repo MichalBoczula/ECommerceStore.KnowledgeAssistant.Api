@@ -12,6 +12,13 @@
             "title": "Answermode",
             "type": "string"
           },
+          "dependencyEdges": {
+            "items": {
+              "$ref": "#/components/schemas/DependencyEdge"
+            },
+            "title": "Dependencyedges",
+            "type": "array"
+          },
           "isDemo": {
             "title": "Isdemo",
             "type": "boolean"
@@ -30,7 +37,8 @@
           "retrievalMode": {
             "enum": [
               "local_keyword",
-              "azure_hybrid"
+              "azure_hybrid",
+              "dependency_graph"
             ],
             "title": "Retrievalmode",
             "type": "string"
@@ -353,6 +361,48 @@
           "sourceIds"
         ],
         "title": "ContractSection",
+        "type": "object"
+      },
+      "DependencyEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "caller": {
+            "title": "Caller",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "operationId": {
+            "title": "Operationid",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "sourceIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sourceids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "caller",
+          "provider",
+          "method",
+          "path",
+          "operationId",
+          "sourceIds"
+        ],
+        "title": "DependencyEdge",
         "type": "object"
       },
       "ExplanationSection": {

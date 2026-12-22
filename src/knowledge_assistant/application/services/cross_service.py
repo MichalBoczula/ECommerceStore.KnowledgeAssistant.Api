@@ -11,7 +11,7 @@ from ..contracts import Answer, Query
 from ..errors import DependencyUnavailableError
 
 # LiveDocs publishes the Orders API and invoice operations together.
-_NAMES = {
+SERVICE_NAMES = {
     "invoices": (
         "Orders / Invoices",
         r"orders|(?<!name )(?<!sort )(?<!in )order|invoices?|zam[oó]wie[nń]\w*|faktur\w*",
@@ -29,10 +29,10 @@ def search_all(
     retrieval_mode: str,
     is_demo: bool,
 ) -> Answer:
-    selected = [name for name in _NAMES if name in available]
+    selected = [name for name in SERVICE_NAMES if name in available]
     named = {
         name
-        for name, (_, pattern) in _NAMES.items()
+        for name, (_, pattern) in SERVICE_NAMES.items()
         if re.search(rf"\b(?:{pattern})\b", query.question, re.I)
     }
     required = named or set(selected)
@@ -49,9 +49,9 @@ def search_all(
             return None
 
     # Bounded by the four supported services. Preserve display order despite concurrency.
-    with ThreadPoolExecutor(max_workers=len(_NAMES)) as pool:
+    with ThreadPoolExecutor(max_workers=len(SERVICE_NAMES)) as pool:
         results = dict(zip(selected, pool.map(search, selected), strict=True))
-    for name, (label, _) in _NAMES.items():
+    for name, (label, _) in SERVICE_NAMES.items():
         if name not in results:
             if name in required:
                 partial = True
