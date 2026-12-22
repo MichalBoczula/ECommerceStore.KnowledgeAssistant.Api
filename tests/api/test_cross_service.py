@@ -1,0 +1,119 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from knowledge_assistant.application.contracts import Query
+from knowledge_assistant.application.errors import DependencyUnavailableError
+from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
+from knowledge_assistant.application.services.knowledge_service import KnowledgeService
+from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.infrastructure.retrieval.local_retriever import LocalRetriever
+from knowledge_assistant.main import create_app
+
+QUESTION = "Compare checkout in Orders, Products and Payments"
+SERVICES = ("invoices", "products", "payments")
+
+
+def corpus_for(demo, services=SERVICES):
+    seed = demo.corpus.documents[0]
+    docs = []
+    for name in services:
+        source = seed.source.model_copy(update={"service": name, "id": f"src-{name}"})
+        docs.append(
+            seed.model_copy(
+                update={
+                    "id": name,
+                    "source": source,
+                    "kind": "flow",
+                    "title": "Checkout",
+                    "content": f"{name} checkout rules",
+                    "payload": {},
+                    "operation_id": None,
+                }
+            )
+        )
+    return demo.corpus.model_copy(update={"documents": docs})
+
+
+def query(question=QUESTION):
+    return Query(question=question, service="all", snapshot_id="demo-v1")
+
+
+@pytest.mark.parametrize(
+    "question", [QUESTION, "Porównaj checkout dla zamówień, produktów i płatności"]
+)
+def test_scoped_http_request(demo, question):
+    corpus = corpus_for(demo)
+    with TestClient(create_app(corpus=corpus)) as client:
+        body = query(question).model_dump(by_alias=True)
+        result = client.post("/api/v1/query", json=body)
+        assert result.status_code == 200
+        answer = result.json()
+        assert answer["service"] == "all" and answer["status"] == "answered"
+        assert [s["service"] for s in answer["sources"]] == list(SERVICES)
+        assert {s["snapshotId"] for s in answer["sources"]} == {"demo-v1"}
+        assert [s["sourceIds"] for s in answer["sections"]] == [[f"src-{n}"] for n in SERVICES]
+        assert client.post("/api/v1/query", json={**body, "snapshotId": "old"}).status_code == 409
+        single = client.post("/api/v1/query", json={**body, "service": "products"}).json()
+        assert single["sections"] == [answer["sections"][1]]
+
+
+@pytest.mark.parametrize("question", [QUESTION, "Porównaj checkout dla zamówień i produktów"])
+def test_missing_orders_snapshot(demo, question):
+    corpus = corpus_for(demo, SERVICES[1:])
+    service = KnowledgeService(corpus, LocalRetriever(corpus), EvidencePlanner())
+    answer = service.query(query(question))
+    assert answer.status == "partial"
+    assert any("Orders / Invoices is absent" in item for item in answer.limitations)
+    assert service.query(query("astronomy")).status == "not_found"
+
+
+@pytest.mark.parametrize("fault", ["wrong_service", "wrong_snapshot", "corpus", "collision"])
+def test_invalid_evidence_fails_whole_request(demo, fault):
+    corpus = corpus_for(demo)
+    retriever = LocalRetriever(corpus)
+    if fault == "corpus":
+        corpus.documents[-1].source.snapshot_id = "old"
+    elif fault == "collision":
+        corpus.documents[-1].source.id = corpus.documents[0].source.id
+    else:
+
+        def search(body, limit):
+            doc = next(d for d in corpus.documents if d.source.service == body.service)
+            if body.service == "payments":
+                if fault == "wrong_service":
+                    return [corpus.documents[0]]
+                source = doc.source.model_copy(update={"snapshot_id": "old"})
+                return [doc.model_copy(update={"source": source})]
+            return [doc]
+
+        retriever.search = search
+    with pytest.raises(EvidenceVerificationError):
+        KnowledgeService(corpus, retriever, EvidencePlanner()).query(query())
+
+
+@pytest.mark.parametrize("failure", ["empty", "unavailable", "outage"])
+def test_independent_search_budgets_and_incomplete_results(demo, failure):
+    corpus = corpus_for(demo)
+    calls = []
+
+    class Retriever:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            calls.append((body.service, body.snapshot_id, limit))
+            if failure == "outage" or body.service == "payments":
+                if failure == "empty":
+                    return []
+                raise DependencyUnavailableError()
+            return LocalRetriever(corpus).search(body, limit)
+
+    service = KnowledgeService(corpus, Retriever(), EvidencePlanner(), max_candidates=3)
+    if failure == "outage":
+        with pytest.raises(DependencyUnavailableError):
+            service.query(query())
+        return
+    answer = service.query(query())
+    assert sorted(calls) == sorted((name, "demo-v1", 3) for name in SERVICES)
+    assert answer.status == "partial"
+    assert any("Payments" in item for item in answer.limitations)
+    assert {s.service for s in answer.sources} == {"invoices", "products"}

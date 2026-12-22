@@ -479,7 +479,8 @@
               "products",
               "users",
               "invoices",
-              "payments"
+              "payments",
+              "all"
             ],
             "title": "Service",
             "type": "string"

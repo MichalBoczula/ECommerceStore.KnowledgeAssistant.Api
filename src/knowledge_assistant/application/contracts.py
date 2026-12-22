@@ -8,7 +8,7 @@ from knowledge_assistant.domain.models import Source
 
 class Query(Model):
     question: str = Field(min_length=3, max_length=4000)
-    service: Literal["products", "users", "invoices", "payments"]
+    service: Literal["products", "users", "invoices", "payments", "all"]
     snapshot_id: str = Field(min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:-]+$")
 
 
