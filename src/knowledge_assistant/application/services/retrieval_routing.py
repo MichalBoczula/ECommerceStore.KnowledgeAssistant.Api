@@ -26,7 +26,7 @@ def trace(strategy: str, service: str, attempt: int = 0, reason: str = "initial"
     )
 
 
-def _missing(task: SearchTask, docs: list[Document]) -> str:
+def missing_evidence(task: SearchTask, docs: list[Document]) -> str:
     kinds = {d.kind for d in docs}
     if not kinds - {"operation_links"}:
         return "missing_evidence"
@@ -46,11 +46,11 @@ class ScopedSearch:
     attempts: int = 0
     seen: set[str] = field(default_factory=set)
 
-    def initial(self) -> list[Document]:
+    def initial(self, *, auto_retry: bool = True) -> list[Document]:
         self.attempts = 1
         docs = self.retrieve(self.task.retrieval())
         self.seen.update(d.id for d in docs)
-        if gap := _missing(self.task, docs):
+        if auto_retry and (gap := missing_evidence(self.task, docs)):
             extra = self.retry(gap)
             if extra:
                 # Reserve one slot per requested kind before applying the candidate cap.
@@ -74,6 +74,8 @@ class ScopedSearch:
         hints = {
             "missing_rules": "validation rules constraints",
             "missing_contract": "OpenAPI request response schema",
+            "payment_outcome": "declined timeout rejected payment failure status retry",
+            "invoice_eligibility": "invoice eligibility paid order status required payment failed",
         }
         focus = self.task.focus or "business flow BDD scenarios"
         hint = hints.get(reason, focus)

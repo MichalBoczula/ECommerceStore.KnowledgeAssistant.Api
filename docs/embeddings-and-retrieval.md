@@ -264,3 +264,47 @@ services and budget omissions do not trigger retries. A late retry after plannin
 can only use the rejected service's slots and the remaining shared input bytes.
 Supported services keep their results. Unresolved gaps yield `partial` or
 `not_found` when no sections survive. A total provider outage remains an error.
+
+## KA-13 | Payment failure and invoice eligibility
+
+With `service=all`, ask “Can an invoice be issued if payment fails for order AB-03?”
+or “Czy po nieudanej płatności można wystawić fakturę?”. The router also accepts
+checkout failures with an invoice question. It checks exact routes, ambiguity and
+dependency lookups first. Scoped queries and ordinary checkout questions keep
+their existing paths.
+
+A request-local LangGraph gathers evidence for Payments and Orders / Invoices,
+plus Products or Users when named. It assesses document types and PL/EN text
+signals and retries only unresolved scopes. These signals guide retrieval.
+Only cited sources support the answer. Missing evidence is reported in
+`limitations`. Even a complete set of rules cannot establish the sequence of
+calls for a specific order without a correlated execution trace.
+
+The graph allows two rounds and ten tool calls in total. Each retrieval attempt
+costs one call, including failures. Each nonempty answer-planning pass reserves
+one call even when local planning suffices. These are application calls, not
+counts of provider HTTP requests. The shared evidence budget still applies.
+No extra model is used for routing or gap detection.
+
+Reproduce the offline example with a synthetic corpus and scripted retrieval.
+
+```sh
+uv run pytest -q tests/api/test_investigation.py -k selective_invoice_retry --log-cli-level=INFO
+```
+
+Find the `knowledge_investigation` JSON log by the response request ID. It
+records template subquestions, snapshot, retrieved document IDs, cited source
+IDs, gaps and budgets. It omits raw user text and document bodies.
+
+| Step | Evidence or gap | Calls left |
+| --- | --- | ---: |
+| Retrieve Payments | failure | 9 |
+| Retrieve Invoices | general | 8 |
+| Assess | invoice_eligibility | 8 |
+| Retry Invoices | rule | 7 |
+| Assess | No remaining retrieval gaps | 7 |
+| Plan Payments | src-failure | 6 |
+| Plan Invoices | src-general, src-rule | 5 |
+
+The fixture asserts a partial answer with both facts. Its paid-order rule
+is synthetic and says nothing about the active LiveDocs snapshot.

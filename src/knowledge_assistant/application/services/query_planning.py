@@ -169,6 +169,22 @@ def polish_question(question: str) -> bool:
     return bool(_POLISH.search(question))
 
 
+def investigation_questions(query: Query) -> list[ServiceQuestion]:
+    """Use a bounded investigation for failures with a downstream invoice decision."""
+    q = query.question
+    if not mentions_failure(q) or not re.search(r"\b(invoices?|faktur\w*)\b", q, re.I):
+        return []
+    named = named_services(q)
+    if "payments" not in named and not checkout_flow(q):
+        return []
+    pl = polish_question(q)
+    return [
+        ServiceQuestion(service=name, question=_FAILURE_FOCUS[name][pl])
+        for name in ("payments", "invoices", "products", "users")
+        if name in {"payments", "invoices"} or name in named
+    ]
+
+
 def decompose(query: Query, named: set[str]) -> list[ServiceQuestion]:
     q = query.question
     if not checkout_flow(q):

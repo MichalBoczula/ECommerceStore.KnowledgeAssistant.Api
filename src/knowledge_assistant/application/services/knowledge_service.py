@@ -22,6 +22,7 @@ from .query_planning import (
     checkout_flow,
     choose_operation,
     clarify,
+    investigation_questions,
     synthesis_requested,
 )
 from .retrieval_routing import ScopedSearch, trace
@@ -134,6 +135,23 @@ class KnowledgeService:
             ):
                 trace("dependency_graph", body.service)
                 return answer_dependencies(body, self.graph, self.corpus.is_demo)
+            if (not follow or follow.kind != "tests") and (
+                questions := investigation_questions(body)
+            ):
+                from .investigation import investigate
+
+                trace("langgraph", body.service)
+                return investigate(
+                    body,
+                    questions,
+                    available,
+                    retrieve,
+                    plan,
+                    self.retriever.mode,
+                    self.corpus.is_demo,
+                    self._limit(body),
+                    self.graph,
+                )
             trace(self.retriever.mode, body.service, 1)
             return search_all(
                 body,
