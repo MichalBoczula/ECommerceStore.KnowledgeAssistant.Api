@@ -553,6 +553,17 @@
             "title": "Content",
             "type": "string"
           },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationms"
+          },
           "executionStatus": {
             "anyOf": [
               {
@@ -581,6 +592,13 @@
             "title": "Sourceids",
             "type": "array"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -598,6 +616,76 @@
           "sourceIds"
         ],
         "title": "ScenarioSection",
+        "type": "object"
+      },
+      "ScenarioStep": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "default": 0,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "docString": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docstring"
+          },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationms"
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StepRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ScenarioStep",
         "type": "object"
       },
       "Snapshot": {
@@ -685,6 +773,23 @@
           "title"
         ],
         "title": "Source",
+        "type": "object"
+      },
+      "StepRow": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cells",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cells"
+        ],
+        "title": "StepRow",
         "type": "object"
       },
       "ValidationError": {

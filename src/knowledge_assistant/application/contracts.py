@@ -63,11 +63,27 @@ class ObservedResponse(Model):
     body: JsonValue
 
 
+class StepRow(Model):
+    cells: list[str]
+
+
+class ScenarioStep(Model):
+    text: str
+    keyword: str | None = None
+    status: str | None = None
+    duration_ms: int | None = None
+    depth: int = 0
+    rows: list[StepRow] = Field(default_factory=list)
+    doc_string: str | None = None
+
+
 class ScenarioSection(Model):
     type: Literal["scenario"]
     title: str
     content: str
     execution_status: str | None = None
+    duration_ms: int | None = None
+    steps: list[ScenarioStep] = Field(default_factory=list)
     observed_response: ObservedResponse | None = None
     source_ids: list[str]
 

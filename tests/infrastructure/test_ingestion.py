@@ -92,3 +92,31 @@ def test_development_version_gets_new_identity_when_bundle_changes(bundle_factor
     second = ingest_manifest(manifest, cache)
     assert first.snapshot_id != second.snapshot_id
     assert first.version == second.version == "v1"
+
+
+def test_compiled_background_table_and_doc_string_reach_presentation(bundle_factory):
+    from knowledge_assistant.application.services.scenario_evidence import scenario_steps
+
+    feature = b'''Feature: Phones
+  Background:
+    Given an empty catalogue
+  Scenario Outline: Browse
+    Given these products
+      | Name    | Price |
+      | <phone> | 10    |
+    When I browse
+    Then I see
+      """
+      <phone>
+      """
+    Examples:
+      | phone |
+      | Aspen |
+'''
+    path, ref, _ = bundle_factory({"bdd/mobile.feature": feature})
+    meta, files = load_bundle(path, ref)
+    docs = documents_from_bundle(meta, files, "snapshot", "sha", "v1")
+    steps = scenario_steps(next(d for d in docs if d.kind == "scenario"))
+    assert [s.keyword for s in steps] == ["Given", "Given", "When", "Then"]
+    assert [r.cells for r in steps[1].rows] == [["Name", "Price"], ["Aspen", "10"]]
+    assert steps[-1].doc_string == "Aspen"

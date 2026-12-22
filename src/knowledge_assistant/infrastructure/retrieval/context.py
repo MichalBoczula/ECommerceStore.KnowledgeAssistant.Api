@@ -46,7 +46,15 @@ def expand_context(
             response = doc.payload["observedResponse"]
             if response["operationId"] == contracts[0].operation_id:
                 by_status.setdefault(response["statusCode"], doc)
-        examples.extend(by_status[code] for code in sorted(by_status)[:3])
+        selected = [by_status[code] for code in sorted(by_status)[:3]]
+        examples.extend(selected)
+        # Keep the compiled case (including tables) separate from the observed steps.
+        definitions = {d.id: d for d in scoped if d.kind == "scenario"}
+        for run in selected:
+            ids = run.payload.get("scenarioDocumentIds", [])
+            case = definitions.get(ids[0]) if len(ids) == 1 else None
+            if case and run.id in case.payload.get("executionDocumentIds", []):
+                examples.append(case)
     if contracts:
         if is_get_lookup(query.question) and len(contracts) == 1:
             operation = contracts[0].operation_id

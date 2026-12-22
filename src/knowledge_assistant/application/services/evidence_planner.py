@@ -73,7 +73,11 @@ def plan_api_lookup(question: str, documents: list[Document], limit: int) -> Ans
     if (is_get_lookup(question) or response_requested) and len(contracts) == 1:
         operation = contracts[0].operation_id
         for doc in documents:
-            if response_requested and doc.payload.get("responseEvidence") != "verified":
+            if (
+                response_requested
+                and doc.kind != "scenario"
+                and doc.payload.get("responseEvidence") != "verified"
+            ):
                 continue
             if doc.kind not in {"scenario", "execution"} or not operation:
                 continue

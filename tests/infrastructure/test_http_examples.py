@@ -200,3 +200,33 @@ def test_empty_list_is_a_real_response_and_polish_query_finds_it(bundle_factory)
     section = next(s for s in answer.sections if s.type == "scenario" and s.execution_status)
     assert section.observed_response.body == []
     assert section.observed_response.redacted is False
+
+
+def test_response_includes_separately_cited_definition_and_nested_run(bundle_factory):
+    docs, run = ingest(bundle_factory)
+    case = next(d for d in docs if d.kind == "scenario")
+    run.payload.update(start=10, stop=1510)
+    run.payload["steps"][0].update(start=20, stop=20, status="passed")
+    answer = ask(docs)
+    definitions = [s for s in answer.sections if s.type == "scenario" and not s.execution_status]
+    executions = [s for s in answer.sections if s.type == "scenario" and s.execution_status]
+    (expected,), (observed,) = definitions, executions
+    assert expected.source_ids == [case.source.id]
+    assert expected.steps[0].keyword == "When"
+    assert expected.steps[0].text == "I request phones"
+    assert expected.steps[0].status is None and expected.duration_ms is None
+    assert observed.source_ids == [run.source.id]
+    assert observed.duration_ms == 1500
+    assert [(s.depth, s.text) for s in observed.steps] == [(0, "I request phones"), (1, "HTTP")]
+    assert observed.steps[0].status == "passed"
+    assert observed.steps[0].duration_ms == 0
+    assert observed.steps[1].status is None and observed.steps[1].duration_ms is None
+    assert observed.observed_response and observed.observed_response.status_code == 200
+
+
+def test_response_does_not_infer_scenario_from_title_or_one_way_link(bundle_factory):
+    docs, _ = ingest(bundle_factory)
+    case = next(d for d in docs if d.kind == "scenario")
+    case.payload["executionDocumentIds"] = []
+    answer = ask(docs)
+    assert not any(s.type == "scenario" and not s.execution_status for s in answer.sections)
