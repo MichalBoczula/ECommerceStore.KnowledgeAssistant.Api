@@ -60,28 +60,45 @@ class FollowUp:
     constraint: str
 
     def select(self, docs: list[Document]) -> list[Document]:
-        if self.operation:
+        if self.kind != "tests":
+            if not self.operation:
+                return docs
             op = self.operation
-            docs = [
+            return [
                 d
                 for d in docs
                 if d.id == op.id or op.operation_id in (d.payload.get("operationIds") or [])
             ]
-        if self.kind != "tests":
-            return docs
-        allowed = {(d.source.service, d.operation_id) for d in self.candidates}
-        tests = [
-            d
-            for d in docs
-            if d.kind in {"scenario", "execution"}
-            and (
-                not allowed
-                or any(
-                    (d.source.service, op) in allowed
-                    for op in (d.payload.get("operationIds") or [])
+        targets = [self.operation] if self.operation else self.candidates
+        allowed = {(d.source.service, d.operation_id) for d in targets}
+        # Legacy snapshots store explicit operation -> Gherkin tag mappings.
+        # Only trust mappings found in this retrieval, never infer from a test title.
+        tags = set()
+        for link in docs:
+            if link.kind != "operation_links" or link.operation_id:
+                continue
+            mapping = link.payload.get("value")
+            if not isinstance(mapping, dict):
+                continue
+            for operation, refs in mapping.items():
+                if (link.source.service, operation) in allowed and isinstance(refs, list):
+                    tags.update(ref.lstrip("@") for ref in refs if isinstance(ref, str) and ref)
+        tests = []
+        for doc in docs:
+            if doc.kind not in {"scenario", "execution"}:
+                continue
+            ids = doc.payload.get("operationIds") or []
+            if not allowed or any((doc.source.service, op) in allowed for op in ids):
+                tests.append(doc)
+            elif (
+                not ids
+                and doc.kind == "scenario"
+                and any(
+                    isinstance(t, str) and t.lstrip("@") in tags
+                    for t in doc.payload.get("tags", [])
                 )
-            )
-        ]
+            ):
+                tests.append(doc)
         if not self.constraint:
             return tests
         matching = [d for d in tests if _matches_constraint(d, self.constraint)]

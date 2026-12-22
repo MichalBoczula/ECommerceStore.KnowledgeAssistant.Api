@@ -344,3 +344,31 @@ def test_followup_tests_keep_the_condition_and_do_not_use_run_status_as_coverage
         )
     )
     assert [s.id for s in answer.sources] == [expected]
+
+
+def test_legacy_demo_resolves_tags_but_does_not_infer_execution_by_title():
+    from pathlib import Path
+
+    from knowledge_assistant.domain.models import Corpus
+
+    corpus = Corpus.model_validate_json(Path("examples/demo-corpus.json").read_text())
+    with TestClient(create_app(corpus=corpus)) as client:
+
+        def ask(question, **extra):
+            return client.post(
+                "/api/v1/query",
+                json={
+                    "service": "products",
+                    "snapshotId": "demo-v1",
+                    "question": question,
+                    **extra,
+                },
+            ).json()
+
+        first = ask("POST /mobile-phones, response")
+        response = ask("Show me the response", conversation=first["conversation"])
+        tests = ask("Show me those tests", conversation=response["conversation"])
+        assert len(tests["sections"]) == 2
+        assert all(
+            s["type"] == "scenario" and s["executionStatus"] is None for s in tests["sections"]
+        )
