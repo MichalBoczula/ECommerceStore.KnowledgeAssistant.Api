@@ -169,3 +169,11 @@ Primary implementation references:
 - [Azure hybrid search and RRF](https://learn.microsoft.com/en-us/azure/search/hybrid-search-overview).
 - [Azure push indexing and batch limits](https://learn.microsoft.com/en-us/azure/search/search-what-is-data-import).
 - [Azure OpenAI v1 embeddings and dimensions/input limits](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/embeddings).
+
+## KA-04 · Search across services
+
+POST /api/v1/query accepts `{"service":"all","snapshotId":"demo-v1","question":"Compare checkout in Orders, Products and Payments"}`. Use the active catalog snapshot ID. The demo only contains Products. The API returns one answer with individual sources retaining their service, revision and snapshot. Orders and Invoices share the LiveDocs key `invoices`. The catalog still lists physical services only.
+
+Each present service runs the existing filtered search and answer pipeline in parallel with its own candidate budget. In Azure, budget for one search and embedding pass per service and potentially separate model planning per service. Sections are grouped by service in a stable display order. A shared operation name or result order does not prove a call between services.
+
+Explicit English and Polish service mentions are used to flag missing coverage, never to narrow search. Without a recognized name, coverage is checked for every available service. Missing required evidence or an unavailable provider yields partial results when other evidence exists. No evidence yields not_found. A complete provider outage remains an error. Mixed snapshots, out-of-scope evidence and ambiguous citations fail the request. The single-service contract is unchanged.

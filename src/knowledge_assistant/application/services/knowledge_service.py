@@ -7,6 +7,7 @@ from ..planning import AnswerPlan
 from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
+from .cross_service import search_all
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
 
@@ -41,8 +42,18 @@ class KnowledgeService:
     def query(self, body: Query) -> Answer:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
-        if body.service not in {d.source.service for d in self.corpus.documents}:
+        available = {d.source.service for d in self.corpus.documents}
+        if body.service == "all":
+            if any(d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents):
+                raise EvidenceVerificationError("Corpus contains mixed snapshots")
+            return search_all(
+                body, available, self._single, self.retriever.mode, self.corpus.is_demo
+            )
+        if body.service not in available:
             raise ResourceNotFoundError()
+        return self._single(body)
+
+    def _single(self, body: Query) -> Answer:
         limit = 50 if requests_endpoint_matrix(body.question) else self.max_candidates
         documents = self.retriever.search(body, limit)
         if any(
