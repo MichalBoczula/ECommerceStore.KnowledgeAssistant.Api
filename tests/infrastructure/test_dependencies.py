@@ -167,3 +167,24 @@ def test_pact_direction_digest_pending_and_route_match():
     metadata["contractSha256"] = hashlib.sha256(raw).hexdigest()
     with pytest.raises(ValueError, match="identity"):
         lookup("GET")
+
+
+def test_real_catalog_preserves_parallel_operations_and_excludes_stale_pact():
+    from knowledge_assistant.application.contracts import Query
+    from knowledge_assistant.application.services.dependency_answers import answer_dependencies
+    from knowledge_assistant.domain.dependency_graph import DependencyGraph
+
+    corpus = snapshot()
+    attach_dependencies(corpus, CATALOG)
+    q = Query(
+        service="all",
+        snapshot_id=corpus.snapshot_id,
+        question="How does Payments depend on Products?",
+    )
+    answer = answer_dependencies(q, DependencyGraph(corpus), False)
+    assert len(answer.dependency_edges) == 5
+    assert len(answer.sources) == 12
+    assert sum("#L" in source.path for source in answer.sources) == 6
+    assert [s.path for s in answer.sources if s.path.startswith("contracts/pact/")] == [
+        "contracts/pact/payments-invoice.json"
+    ]

@@ -119,6 +119,48 @@
       "title": "ContractSection",
       "type": "object"
     },
+    "DependencyEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "caller": {
+          "title": "Caller",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "operationId": {
+          "title": "Operationid",
+          "type": "string"
+        },
+        "sourceIds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sourceids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "caller",
+        "provider",
+        "method",
+        "path",
+        "operationId",
+        "sourceIds"
+      ],
+      "title": "DependencyEdge",
+      "type": "object"
+    },
     "ExplanationSection": {
       "additionalProperties": false,
       "properties": {
@@ -528,10 +570,18 @@
     "retrievalMode": {
       "enum": [
         "local_keyword",
-        "azure_hybrid"
+        "azure_hybrid",
+        "dependency_graph"
       ],
       "title": "Retrievalmode",
       "type": "string"
+    },
+    "dependencyEdges": {
+      "items": {
+        "$ref": "#/$defs/DependencyEdge"
+      },
+      "title": "Dependencyedges",
+      "type": "array"
     },
     "isDemo": {
       "title": "Isdemo",

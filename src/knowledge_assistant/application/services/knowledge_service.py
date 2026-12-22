@@ -1,3 +1,6 @@
+from functools import cached_property
+
+from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus
 
@@ -8,6 +11,7 @@ from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
 from .cross_service import search_all
+from .dependency_answers import answer_dependencies, dependency_question
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
 
@@ -24,6 +28,10 @@ class KnowledgeService:
         self.retriever = retriever
         self.planner = planner
         self.max_candidates = max_candidates
+
+    @cached_property
+    def graph(self) -> DependencyGraph:
+        return DependencyGraph(self.corpus)
 
     def catalog(self) -> Catalog:
         return Catalog(
@@ -46,6 +54,8 @@ class KnowledgeService:
         if body.service == "all":
             if any(d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents):
                 raise EvidenceVerificationError("Corpus contains mixed snapshots")
+            if dependency_question(body.question):
+                return answer_dependencies(body, self.graph, self.corpus.is_demo)
             return search_all(
                 body, available, self._single, self.retriever.mode, self.corpus.is_demo
             )
