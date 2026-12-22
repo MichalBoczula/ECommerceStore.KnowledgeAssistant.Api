@@ -10,6 +10,7 @@ from ..planning import AnswerPlan
 from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
+from .claim_verification import review_local, verify_edges
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
 from .evidence_catalog import requests_endpoint_matrix
@@ -48,7 +49,18 @@ class KnowledgeService:
             retrieval_mode=self.retriever.mode,
         )
 
+    @cached_property
+    def _pinned(self) -> dict[str, Document]:
+        docs = {d.id: d for d in self.corpus.documents}
+        if len(docs) != len(self.corpus.documents):
+            raise EvidenceVerificationError("Ambiguous snapshot document")
+        return docs
+
     def query(self, body: Query) -> Answer:
+        answer = self._query(body)
+        return verify_edges(answer, self.graph) if answer.dependency_edges else answer
+
+    def _query(self, body: Query) -> Answer:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
         available = {d.source.service for d in self.corpus.documents}
@@ -87,7 +99,9 @@ class KnowledgeService:
         body = task.retrieval()
         documents = self.retriever.search(body, self._limit(body))
         if any(
-            d.source.snapshot_id != body.snapshot_id or d.source.service != body.service
+            d.source.snapshot_id != body.snapshot_id
+            or d.source.service != body.service
+            or self._pinned.get(d.id) != d
             for d in documents
         ):
             raise EvidenceVerificationError("Evidence escaped the requested scope")
@@ -116,6 +130,7 @@ class KnowledgeService:
         else:
             plan = self.planner.plan(task.planning_question(), documents)
         plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)
-        return assemble(
+        answer = assemble(
             body, documents, plan, answer_mode, self.retriever.mode, self.corpus.is_demo
         )
+        return review_local(answer, documents, task.original.question)

@@ -199,3 +199,23 @@ are partial even with full graph coverage. Empty results remain not_found.
 
 The overview is assembled locally from existing scoped plans and the snapshot graph.
 It adds no search or model round trip and uses the existing v1 response fields.
+
+## KA-10 · Integration verification
+
+Every retrieved document must match the pinned corpus entry, including content and
+revision. Service-local answers cannot supply graph edges. Before returning a
+directed operation, the API checks the caller, provider, method, route and operation
+ID against the snapshot graph. The original code, contract and applicable Pact
+sources must match exactly and appear together in a cited section. Invalid evidence
+fails verification even if the corresponding prose would have been withheld.
+
+English and Polish wording patterns flag likely integration claims in local prose.
+This heuristic can miss unusual wording or suppress an ordinary sentence. It never
+authorizes a call. Graph-backed facts are rendered separately. When a cited checkout
+flow explicitly describes the opposite direction and there is no verified reverse
+edge, the answer cites both the flow and code and leaves the reciprocal call unresolved.
+
+A failed Allure run is paired with an expected BDD scenario only through a unique
+reciprocal link in the selected documents. The partial answer cites both sources
+and leaves the cause open. Similar titles alone do not link records. No extra model
+or search call is required.

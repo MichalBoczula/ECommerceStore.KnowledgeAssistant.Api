@@ -5,6 +5,7 @@ from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Document
 
 from ..contracts import Answer, DependencyEdge, ExplanationSection, Query
+from .claim_verification import flag_direction_conflicts, integration_text
 from .dependency_answers import dependency_sources
 from .query_planning import SERVICE_NAMES, polish_question
 
@@ -33,11 +34,13 @@ _ACTIONS = {
 def _operation(doc: Document) -> str:
     payload = doc.payload
     responses = payload.get("operation", {}).get("responses", {})
-    failures = [
-        f"HTTP {code} {value.get('description', '')}".strip()
-        for code, value in responses.items()
-        if str(code).startswith(("4", "5")) and isinstance(value, dict)
-    ]
+    failures = []
+    for code, value in responses.items():
+        if str(code).startswith(("4", "5")) and isinstance(value, dict):
+            description = str(value.get("description", ""))
+            if integration_text(description):
+                description = ""
+            failures.append(f"HTTP {code} {description}".strip())
     route = f"{payload['method']} {payload['path']}"
     return " — ".join([route, *failures])
 
@@ -75,21 +78,22 @@ def summarize_checkout(
                 else:
                     details.append(section.title)
         for doc in evidence:
+            title = doc.title if not integration_text(doc.title) else label
             if doc.kind == "execution":
                 status = doc.payload.get("status") or ("brak statusu" if pl else "unknown")
-                tests.append(f"{label} · Allure — {doc.title} ({status})")
+                tests.append(f"{label} · Allure — {title} ({status})")
                 continue
             if doc.kind == "scenario":
                 expected = "oczekiwane" if pl else "expected"
-                details.append(f"BDD ({expected}) — {doc.title}")
+                details.append(f"BDD ({expected}) — {title}")
             elif doc.kind == "api_contract":
                 contracts.add(doc.id)
                 details.append(_operation(doc))
                 continue
             elif doc.kind == "validation":
-                details.append(doc.title)
+                details.append(title)
             elif doc.kind in {"flow", "operation_links"} and not details:
-                details.append(doc.title)
+                details.append(title)
             if doc.operation_id:
                 operations.add((name, doc.operation_id))
             for op in doc.payload.get("operationIds") or []:
@@ -131,6 +135,7 @@ def summarize_checkout(
                 f"({edge.method} {edge.path})."
             )
 
+    flag_direction_conflicts(answer, graph, selected, pl)
     blocks = []
     if facts:
         blocks.append(("Dokumentacja" if pl else "Documentation") + "\n" + "\n".join(facts))

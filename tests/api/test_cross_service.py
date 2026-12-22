@@ -139,3 +139,72 @@ def test_checkout_without_evidence_keeps_not_found(demo):
     answer = KnowledgeService(corpus, retriever, EvidencePlanner()).query(query("Explain checkout"))
     assert answer.status == "not_found"
     assert not answer.sections and not answer.dependency_edges and not answer.sources
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Orders calls Payments.",
+        "Orders → Payments",
+        "Orders wywołuje Payments.",
+        "Payments is called by Orders.",
+    ],
+)
+def test_correct_local_citation_cannot_authorize_integration_prose(demo, claim):
+    corpus = corpus_for(demo)
+
+    class Planner(EvidencePlanner):
+        mode = "model"
+
+        def plan(self, question, documents):
+            plan = super().plan(question, documents)
+            if documents[0].source.service == "invoices":
+                plan.sections[0].text = "The cart contains two items. " + claim
+                plan.sections[0].title = claim
+                plan.limitations = [claim]
+            return plan
+
+    answer = KnowledgeService(corpus, LocalRetriever(corpus), Planner()).query(
+        query("Explain checkout")
+    )
+    assert claim not in answer.model_dump_json()
+    assert "The cart contains two items." in answer.sections[0].content
+    assert answer.status == "partial" and not answer.dependency_edges
+    assert any("withheld" in item for item in answer.limitations)
+    assert "products checkout rules" in answer.sections[0].content
+
+
+@pytest.mark.parametrize("fault", ["unknown", "revision", "content"])
+def test_correct_snapshot_label_does_not_authorize_an_unpinned_document(demo, fault):
+    corpus = corpus_for(demo)
+    retriever = LocalRetriever(corpus)
+
+    def search(body, limit):
+        doc = next(d for d in corpus.documents if d.source.service == body.service).model_copy(
+            deep=True
+        )
+        if fault == "unknown":
+            doc.source.id = "unknown"
+        elif fault == "revision":
+            doc.source.commit_sha = "d" * 40
+        else:
+            doc.content = "Replaced"
+        return [doc]
+
+    retriever.search = search
+    with pytest.raises(EvidenceVerificationError):
+        KnowledgeService(corpus, retriever, EvidencePlanner()).query(query("Explain checkout"))
+
+
+def test_unknown_citation_is_rejected_even_when_claim_would_be_filtered(demo):
+    corpus = corpus_for(demo)
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            plan = super().plan(question, documents)
+            plan.sections[0].text = "Orders calls Payments"
+            plan.sections[0].source_ids = ["unknown"]
+            return plan
+
+    with pytest.raises(EvidenceVerificationError):
+        KnowledgeService(corpus, LocalRetriever(corpus), Planner()).query(query("Explain checkout"))

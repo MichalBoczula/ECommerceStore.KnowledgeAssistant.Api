@@ -240,3 +240,67 @@ def test_checkout_only_links_operations_supported_by_the_answer():
     assert [(e["caller"], e["provider"]) for e in body["dependencyEdges"]] == [(ORD, CAT)]
     assert "GET /invoices" not in body["sections"][0]["content"]
     assert any("Payments" in item for item in body["limitations"])
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["direction", "operation", "path", "citation", "commit", "snapshot", "omitted", "section"],
+)
+def test_verify_directed_claims_against_pinned_evidence(change):
+    from knowledge_assistant.application.contracts import Query
+    from knowledge_assistant.application.services.claim_verification import verify_edges
+    from knowledge_assistant.application.services.dependency_answers import answer_dependencies
+
+    graph = DependencyGraph(corpus_for([(PAY, ORD), (ORD, CAT)]))
+    query = Query(service="all", snapshot_id="v1", question="Who calls Orders?")
+    answer = answer_dependencies(query, graph, False)
+    assert verify_edges(answer, graph) is answer
+    edge = answer.dependency_edges[0]
+    if change == "direction":
+        edge.caller, edge.provider = edge.provider, edge.caller
+    elif change == "operation":
+        edge.operation_id = "get-products"
+    elif change == "path":
+        edge.path = "/payments"
+    elif change == "citation":
+        edge.source_ids[0] = "unknown"
+    elif change == "commit":
+        answer.sources[0].commit_sha = "b" * 40
+    elif change == "snapshot":
+        answer.sources[0].snapshot_id = "old"
+    elif change == "omitted":
+        edge.source_ids.pop()
+    else:
+        answer.sections[0].source_ids.append("unknown")
+    with pytest.raises(EvidenceVerificationError):
+        verify_edges(answer, graph)
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_checkout_conflicting_flow_cites_both_without_asserting_reverse(reverse):
+    corpus = corpus_for([(PAY, ORD)])
+    for doc in corpus.documents:
+        doc.title = doc.content = "Checkout"
+    flow = next(d for d in corpus.documents if d.source.service == PAY)
+    flow.kind = "flow"
+    flow.operation_id = None
+    flow.content = "Orders calls Payments" if reverse else "Payments calls Orders"
+    with TestClient(create_app(corpus=corpus)) as client:
+        response = client.post(
+            "/api/v1/query",
+            json={"service": "all", "snapshotId": "v1", "question": "Explain checkout"},
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "partial"
+    assert [(e["caller"], e["provider"]) for e in body["dependencyEdges"]] == [(PAY, ORD)]
+    assert "Orders calls Payments" not in response.text
+    assert "Payments calls Orders / Invoices" in body["sections"][0]["content"]
+    conflicts = [s for s in body["sections"] if s["title"] == "Conflicting sources"]
+    assert len(conflicts) == int(reverse)
+    if reverse:
+        assert set(conflicts[0]["sourceIds"]) == {
+            flow.source.id,
+            *body["dependencyEdges"][0]["sourceIds"],
+        }
+        assert "unresolved" in conflicts[0]["content"]

@@ -365,3 +365,34 @@ def test_checkout_keeps_contract_and_rules_exact_and_marks_failed_run(demo):
     assert "BDD (expected)" in documented and "Allure" not in documented
     assert "Allure" in observed and "(failed)" in observed
     assert set(summary.source_ids) == {s.id for s in original.sources}
+
+
+@pytest.mark.parametrize("match", ["linked", "unrelated", "ambiguous", "passed"])
+def test_review_only_pairs_selected_bdd_with_its_own_failed_execution(demo, match):
+    from knowledge_assistant.application.services.claim_verification import review_local
+
+    docs, plan = prepared(demo)
+    case = next(d for d in docs if d.kind == "scenario")
+    run = next(d for d in docs if d.kind == "execution")
+    case.payload["executionDocumentIds"] = [run.id] if match != "unrelated" else []
+    run.payload["scenarioDocumentIds"] = [case.id, "other"] if match == "ambiguous" else [case.id]
+    run.payload["status"] = "passed" if match == "passed" else "failed"
+    plan.sections = [
+        plan.sections[1].model_copy(
+            update={
+                "type": "scenario",
+                "document_id": case.id,
+                "source_ids": [case.source.id],
+                "generated_example_json": None,
+            }
+        )
+    ]
+    result = review_local(answer(docs, plan, "Show tests"), docs, "Pokaż testy")
+    if match == "linked":
+        assert result.status == "partial"
+        assert set(result.sections[-1].source_ids) == {case.source.id, run.source.id}
+        assert set(result.sections[-1].source_ids) == {s.id for s in result.sources}
+        assert "nieustalona" in result.sections[-1].content
+    else:
+        assert len(result.sections) == 1
+        assert [s.id for s in result.sources] == [case.source.id]
