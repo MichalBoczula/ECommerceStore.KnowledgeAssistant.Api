@@ -7,6 +7,9 @@ from knowledge_assistant.domain.models import Source
 
 
 class Query(Model):
+    operation_source_id: str | None = Field(
+        default=None, min_length=1, max_length=200, exclude_if=lambda v: v is None
+    )
     question: str = Field(min_length=3, max_length=4000)
     service: Literal["products", "users", "invoices", "payments", "all"]
     snapshot_id: str = Field(min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:-]+$")
@@ -103,7 +106,24 @@ class DependencyEdge(Model):
     source_ids: list[str]
 
 
+class ServiceQuestion(Model):
+    service: str
+    question: str
+
+
+class OperationChoice(Model):
+    service: str
+    source_id: str
+    method: str
+    path: str
+    operation_id: str
+
+
 class Answer(Model):
+    subquestions: list[ServiceQuestion] = Field(default_factory=list, exclude_if=lambda v: not v)
+    clarification_options: list[OperationChoice] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     schema_version: Literal[1] = 1
     request_id: str
     snapshot_id: str

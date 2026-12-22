@@ -12,6 +12,13 @@
             "title": "Answermode",
             "type": "string"
           },
+          "clarificationOptions": {
+            "items": {
+              "$ref": "#/components/schemas/OperationChoice"
+            },
+            "title": "Clarificationoptions",
+            "type": "array"
+          },
           "dependencyEdges": {
             "items": {
               "$ref": "#/components/schemas/DependencyEdge"
@@ -101,6 +108,13 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "subquestions": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceQuestion"
+            },
+            "title": "Subquestions",
+            "type": "array"
           }
         },
         "required": [
@@ -515,9 +529,56 @@
         "title": "ObservedResponse",
         "type": "object"
       },
+      "OperationChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "operationId": {
+            "title": "Operationid",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "sourceId",
+          "method",
+          "path",
+          "operationId"
+        ],
+        "title": "OperationChoice",
+        "type": "object"
+      },
       "Query": {
         "additionalProperties": false,
         "properties": {
+          "operationSourceId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operationsourceid"
+          },
           "question": {
             "maxLength": 4000,
             "minLength": 3,
@@ -737,6 +798,25 @@
           "text"
         ],
         "title": "ScenarioStep",
+        "type": "object"
+      },
+      "ServiceQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "question"
+        ],
+        "title": "ServiceQuestion",
         "type": "object"
       },
       "Snapshot": {

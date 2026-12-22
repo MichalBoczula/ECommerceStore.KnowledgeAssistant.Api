@@ -14,6 +14,7 @@ from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
+from .query_planning import SearchTask, checkout_flow, clarify
 
 
 class KnowledgeService:
@@ -54,16 +55,23 @@ class KnowledgeService:
         if body.service == "all":
             if any(d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents):
                 raise EvidenceVerificationError("Corpus contains mixed snapshots")
-            if dependency_question(body.question):
+            choice = clarify(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
+            if isinstance(choice, Answer):
+                return choice
+            if choice:
+                answer = self._single(SearchTask(body, choice.source.service, operation=choice))
+                return answer.model_copy(update={"service": "all"})
+            if dependency_question(body.question) and not checkout_flow(body.question):
                 return answer_dependencies(body, self.graph, self.corpus.is_demo)
             return search_all(
                 body, available, self._single, self.retriever.mode, self.corpus.is_demo
             )
-        if body.service not in available:
+        if body.service not in available or body.operation_source_id:
             raise ResourceNotFoundError()
-        return self._single(body)
+        return self._single(SearchTask(body, body.service))
 
-    def _single(self, body: Query) -> Answer:
+    def _single(self, task: SearchTask) -> Answer:
+        body = task.retrieval()
         limit = 50 if requests_endpoint_matrix(body.question) else self.max_candidates
         documents = self.retriever.search(body, limit)
         if any(
@@ -71,6 +79,10 @@ class KnowledgeService:
             for d in documents
         ):
             raise EvidenceVerificationError("Evidence escaped the requested scope")
+        if task.operation:
+            documents = [task.operation, *(d for d in documents if d.kind != "api_contract")][
+                :limit
+            ]
         answer_mode = self.planner.mode
         lookup = plan_api_lookup(body.question, documents, limit)
         if not documents:
@@ -85,7 +97,7 @@ class KnowledgeService:
             plan = lookup
             answer_mode = "evidence"
         else:
-            plan = self.planner.plan(body.question, documents)
+            plan = self.planner.plan(task.planning_question(), documents)
         plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)
         return assemble(
             body, documents, plan, answer_mode, self.retriever.mode, self.corpus.is_demo

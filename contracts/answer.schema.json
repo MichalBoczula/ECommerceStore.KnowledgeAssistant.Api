@@ -244,6 +244,40 @@
       "title": "ObservedResponse",
       "type": "object"
     },
+    "OperationChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "sourceId": {
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "operationId": {
+          "title": "Operationid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service",
+        "sourceId",
+        "method",
+        "path",
+        "operationId"
+      ],
+      "title": "OperationChoice",
+      "type": "object"
+    },
     "Rule": {
       "additionalProperties": false,
       "properties": {
@@ -420,6 +454,25 @@
       "title": "ScenarioStep",
       "type": "object"
     },
+    "ServiceQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service",
+        "question"
+      ],
+      "title": "ServiceQuestion",
+      "type": "object"
+    },
     "Source": {
       "additionalProperties": false,
       "properties": {
@@ -532,6 +585,20 @@
   },
   "additionalProperties": false,
   "properties": {
+    "subquestions": {
+      "items": {
+        "$ref": "#/$defs/ServiceQuestion"
+      },
+      "title": "Subquestions",
+      "type": "array"
+    },
+    "clarificationOptions": {
+      "items": {
+        "$ref": "#/$defs/OperationChoice"
+      },
+      "title": "Clarificationoptions",
+      "type": "array"
+    },
     "schemaVersion": {
       "const": 1,
       "default": 1,
