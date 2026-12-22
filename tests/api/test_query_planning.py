@@ -81,14 +81,17 @@ def test_every_service_receives_original_constraints(demo, question, failure):
         assert request.snapshot_id == body.snapshot_id
         assert question in request.question and question in plans[part.service]
         assert part.question in request.question and part.question in plans[part.service]
-        assert ("failure conditions" in part.question or "błędu" in part.question) == failure
+        assert ("failure" in part.question or "błędu" in part.question) == failure
     assert body.question == question
 
 
 def test_clause_ownership_and_long_queries():
     question = "Explain checkout: Products checks SKU-7 and Payments returns HTTP 409"
     q = Query(question=question, service="all", snapshot_id="v1")
-    plan = {p.service: p.question for p in decompose(q, named_services(question))}
+    plan = {
+        p.service: SearchTask(q, p.service, p.question).scoped_focus()
+        for p in decompose(q, named_services(question))
+    }
     assert "SKU-7" in plan["products"] and "SKU-7" not in plan["payments"]
     assert "HTTP 409" in plan["payments"]
     long = q.model_copy(update={"question": "checkout ".ljust(3990, "x") + "id=abc-123"})

@@ -58,6 +58,24 @@ _FOCUS = {
     ),
     "users": ("How is the customer identified?", "Jak identyfikowany jest klient?"),
 }
+_FAILURE_FOCUS = {
+    "invoices": (
+        "After this failure, can the order status change or an invoice be issued?",
+        "Czy w razie tego błędu może zmienić się status zamówienia lub powstać faktura?",
+    ),
+    "products": (
+        "Which price and availability checks are relevant to this failure?",
+        "Które kontrole ceny i dostępności produktu mają znaczenie w przypadku tego błędu?",
+    ),
+    "payments": (
+        "After this failure, what happens to the payment and can the same attempt be retried?",
+        "Jaki status ma płatność w razie tego błędu i czy można ponowić tę samą próbę?",
+    ),
+    "users": (
+        "Which customer checks could account for this failure?",
+        "Które reguły dotyczące klienta mogą być przyczyną tego błędu?",
+    ),
+}
 _HINTS = {
     "invoices": "shopping cart order status invoice",
     "products": "mobile phones availability price",
@@ -73,6 +91,19 @@ class SearchTask:
     focus: str = ""
     operation: Document | None = None
 
+    def scoped_focus(self) -> str:
+        # Keep verbatim clauses in the retrieval input, separate from the display text.
+        q = self.original.question
+        clauses = re.split(r"\s*(?:[;?!]|,\s+|\s+(?:and|oraz|i|a następnie)\s+)\s*", q, flags=re.I)
+        relevant = [
+            c
+            for c in clauses
+            if len(c.split()) > 1
+            and len(c) < min(240, len(q.rstrip("?!")))
+            and named_services(c) == {self.service}
+        ]
+        return "\n".join([self.focus, *relevant[:2]])
+
     def retrieval(self) -> Query:
         text = self.original.question
         if self.operation:
@@ -81,7 +112,7 @@ class SearchTask:
             text = f"{payload['method']} {payload['path']}, {topic}"
         elif self.focus:
             # Preserve the complete question even at the public 4000-character limit.
-            extra = f"\n{self.focus} {_HINTS[self.service]}"
+            extra = f"\n{self.scoped_focus()} {_HINTS[self.service]}"
             if len(text) + len(extra) <= 4000:
                 text += extra
         return self.original.model_copy(update={"service": self.service, "question": text})
@@ -90,7 +121,7 @@ class SearchTask:
         if not self.focus:
             return self.original.question
         return (
-            f"Service scope ({self.service}): {self.focus}\n"
+            f"Service scope ({self.service}): {self.scoped_focus()}\n"
             f"Original question with all constraints: {self.original.question}"
         )
 
@@ -127,26 +158,13 @@ def decompose(query: Query, named: set[str]) -> list[ServiceQuestion]:
     q = query.question
     if not checkout_flow(q):
         return []
-    clauses = re.split(r"\s*(?:[;?!]|,\s+|\s+(?:and|oraz|i|a następnie)\s+)\s*", q, flags=re.I)
     pl = bool(_POLISH.search(q))
-    failure = bool(_FAILURE.search(q))
+    prompts = _FAILURE_FOCUS if _FAILURE.search(q) else _FOCUS
     result = []
-    for service, questions in _FOCUS.items():
+    for service, questions in prompts.items():
         if service == "users" and service not in named:
             continue
         focus = questions[pl]
-        # Highlight only verbatim clauses with an unambiguous owner. Every search
-        # and planner still receives the entire question, including shared conditions.
-        if len(clauses) > 1:
-            relevant = [c for c in clauses if c and len(c) < 240 and named_services(c) == {service}]
-            if relevant and len(relevant[0].split()) > 1 and len(relevant[0]) < len(q.rstrip("?!")):
-                focus += " · " + " · ".join(relevant[:2])
-        if failure:
-            focus += (
-                " Co się dzieje w opisanym przypadku błędu?"
-                if pl
-                else " What happens under the stated failure conditions?"
-            )
         result.append(ServiceQuestion(service=service, question=focus))
     return result
 
