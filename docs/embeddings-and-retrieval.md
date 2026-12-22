@@ -219,3 +219,24 @@ A failed Allure run is paired with an expected BDD scenario only through a uniqu
 reciprocal link in the selected documents. The partial answer cites both sources
 and leaves the cause open. Similar titles alone do not link records. No extra model
 or search call is required.
+
+## KA-11 · Follow-up questions
+
+Pass the optional `conversation` object from an answer back to `POST /api/v1/query`
+with the same service and snapshot. Omit it for a new conversation. It holds the topic,
+latest failure or parameter condition and up to 50 operation source IDs. Previous
+answers and test outcomes are never replayed as evidence. There is no server session.
+
+For example, ask “Explain checkout for order AB-03”, “What happens if it fails?”,
+then “Show me those tests”. If several operations are possible, resubmit the same
+question and conversation with the chosen `operationSourceId` from `clarificationOptions`.
+The API validates the choice before a fresh search. A stale snapshot returns 409.
+A changed service or independent question starts a new topic.
+
+Recognition uses English and Polish phrasing patterns for failures, responses,
+parameter conditions and related tests. Test results are limited to retrieved BDD
+and Allure records, filtered by available operation links and the last condition.
+A failed test status alone does not demonstrate coverage of a business failure.
+Unrecognized wording is handled as a standalone query. The Web client holds this
+context in memory and clears it on a service or snapshot switch, catalog reload
+or explicit reset.

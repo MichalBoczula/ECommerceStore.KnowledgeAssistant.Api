@@ -11,6 +11,7 @@ from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
 from .claim_verification import review_local, verify_edges
+from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
 from .evidence_catalog import requests_endpoint_matrix
@@ -57,37 +58,62 @@ class KnowledgeService:
         return docs
 
     def query(self, body: Query) -> Answer:
-        answer = self._query(body)
-        return verify_edges(answer, self.graph) if answer.dependency_edges else answer
-
-    def _query(self, body: Query) -> Answer:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
+        follow = resolve(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
+        if isinstance(follow, Answer):
+            return follow
+        effective = follow.query if follow else body.model_copy(update={"conversation": None})
+        answer = self._query(effective, follow)
+        answer.service = body.service
+        if answer.dependency_edges:
+            verify_edges(answer, self.graph)
+        return remember(body, answer, follow, self.corpus.documents)
+
+    def _query(self, body: Query, follow: FollowUp | None) -> Answer:
+        def retrieve(task: SearchTask) -> list[Document]:
+            docs = self._retrieve(task)
+            return follow.select(docs) if follow else docs
+
+        def plan(task: SearchTask, docs: list[Document]) -> Answer:
+            return self._answer(task, docs, follow)
+
         available = {d.source.service for d in self.corpus.documents}
         if body.service == "all":
             if any(d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents):
                 raise EvidenceVerificationError("Corpus contains mixed snapshots")
-            choice = clarify(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
+            choice = (
+                None
+                if follow
+                else clarify(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
+            )
             if isinstance(choice, Answer):
                 return choice
             if choice:
                 answer = self._single(SearchTask(body, choice.source.service, operation=choice))
                 return answer.model_copy(update={"service": "all"})
-            if dependency_question(body.question) and not checkout_flow(body.question):
+            if (
+                not follow
+                and dependency_question(body.question)
+                and not checkout_flow(body.question)
+            ):
                 return answer_dependencies(body, self.graph, self.corpus.is_demo)
             return search_all(
                 body,
                 available,
-                self._retrieve,
-                self._answer,
+                retrieve,
+                plan,
                 self.retriever.mode,
                 self.corpus.is_demo,
                 self._limit(body),
-                self.graph if synthesis_requested(body.question) else None,
+                self.graph
+                if synthesis_requested(body.question) and not (follow and follow.kind == "tests")
+                else None,
             )
         if body.service not in available or body.operation_source_id:
             raise ResourceNotFoundError()
-        return self._single(SearchTask(body, body.service))
+        task = SearchTask(body, body.service)
+        return plan(task, retrieve(task))
 
     def _single(self, task: SearchTask) -> Answer:
         return self._answer(task, self._retrieve(task))
@@ -107,7 +133,9 @@ class KnowledgeService:
             raise EvidenceVerificationError("Evidence escaped the requested scope")
         return documents
 
-    def _answer(self, task: SearchTask, documents: list[Document]) -> Answer:
+    def _answer(
+        self, task: SearchTask, documents: list[Document], follow: FollowUp | None = None
+    ) -> Answer:
         body = task.retrieval()
         limit = self._limit(body)
         if task.operation:
@@ -115,8 +143,15 @@ class KnowledgeService:
                 :limit
             ]
         answer_mode = self.planner.mode
-        lookup = plan_api_lookup(body.question, documents, limit)
-        if not documents:
+        lookup = (
+            None
+            if follow and follow.kind != "response"
+            else plan_api_lookup(body.question, documents, limit)
+        )
+        if follow and follow.kind == "tests":
+            plan = plan_tests(documents, body.question)
+            answer_mode = "evidence"
+        elif not documents:
             plan = AnswerPlan(
                 status="not_found",
                 sections=[],

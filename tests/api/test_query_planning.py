@@ -186,3 +186,161 @@ def test_same_route_with_multiple_methods_requires_an_explicit_operation(demo):
         assert {o["method"] for o in reply["clarificationOptions"]} == {"POST", "GET"}
         body["question"] = "GET /payments/{order_id}/pay, response"
         assert "clarificationOptions" not in client.post("/api/v1/query", json=body).json()
+
+
+@pytest.mark.parametrize(
+    ("failure", "tests"),
+    [
+        ("What happens if it fails?", "Show me those tests"),
+        ("A co jeśli to się nie uda?", "Pokaż mi te testy"),
+    ],
+)
+def test_followup_chooses_exact_operation_then_searches_again_for_tests(demo, failure, tests):
+    corpus = payments(demo)
+    for operation in list(corpus.documents):
+        scenario = operation.model_copy(deep=True)
+        scenario.id = scenario.source.id = "case-" + operation.id
+        scenario.kind = "scenario"
+        scenario.title = "Checkout failure " + operation.id
+        scenario.content = "The request fails."
+        scenario.operation_id = None
+        scenario.payload = {"operationIds": [operation.operation_id]}
+        corpus.documents.append(scenario)
+    flow = corpus.documents[0].model_copy(deep=True)
+    flow.id = flow.source.id = "flow"
+    flow.operation_id = None
+    flow.kind = "flow"
+    flow.title = "Checkout"
+    flow.content = "Checkout options"
+    flow.payload = {"operationIds": ["payOrder", "createOrderCheckout"]}
+    corpus.documents.append(flow)
+    calls = []
+
+    class Retriever:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            calls.append(body.question)
+            return [flow] if len(calls) == 1 else corpus.documents[:limit]
+
+    with TestClient(create_app(corpus=corpus, retriever=Retriever())) as client:
+
+        def post(q, **extra):
+            return client.post(
+                "/api/v1/query",
+                json={"service": "all", "snapshotId": "demo-v1", "question": q, **extra},
+            )
+
+        first = post("Explain checkout for order AB-03").json()
+        context = first["conversation"]
+        assert set(context["operationSourceIds"]) == {"payOrder", "createOrderCheckout"}
+        ambiguous = post(failure, conversation=context).json()
+        assert len(ambiguous["clarificationOptions"]) == 2 and len(calls) == 1
+        assert post(failure, conversation=context, operationSourceId="invented").status_code == 404
+        assert post(failure, conversation={**context, "snapshotId": "old"}).status_code == 409
+        assert (
+            post(failure, conversation={**context, "operationSourceIds": ["unknown"]}).status_code
+            == 404
+        )
+        assert len(calls) == 1
+        second = post(
+            failure, conversation=ambiguous["conversation"], operationSourceId="createOrderCheckout"
+        ).json()
+        assert "AB-03" in calls[-1] and failure in calls[-1]
+        assert second["conversation"]["operationSourceIds"] == ["createOrderCheckout"]
+        assert second["service"] == "all"
+        third = post(tests, conversation=second["conversation"]).json()
+        assert len(calls) == 3
+        assert all(
+            t in calls[-1] for t in (failure, tests, "AB-03", "POST /payments/{order_id}/checkout")
+        )
+        assert [s["id"] for s in third["sources"]] == ["case-createOrderCheckout"]
+        assert [s["type"] for s in third["sections"]] == ["scenario"]
+        assert (
+            post("Show me the response", conversation=third["conversation"]).json()["sections"][0][
+                "operationId"
+            ]
+            == "createOrderCheckout"
+        )
+
+
+def test_new_topic_replaces_old_operation_and_does_not_send_old_turns(demo):
+    corpus = payments(demo)
+    with TestClient(create_app(corpus=corpus)) as client:
+
+        def ask(question, **extra):
+            return client.post(
+                "/api/v1/query",
+                json={
+                    "question": question,
+                    "snapshotId": "demo-v1",
+                    "service": "payments",
+                    **extra,
+                },
+            ).json()
+
+        first = ask("POST /payments/{order_id}/pay, response")
+        second = ask(
+            "POST /payments/{order_id}/checkout, response", conversation=first["conversation"]
+        )
+        assert second["conversation"]["operationSourceIds"] == ["createOrderCheckout"]
+        assert "/pay," not in second["conversation"]["topic"]
+        response = ask("Pokaż odpowiedź JSON", conversation=second["conversation"])
+        assert response["sections"][0]["operationId"] == "createOrderCheckout"
+        assert (
+            ask("Show me those tests", conversation=response["conversation"])["status"]
+            == "not_found"
+        )
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("What happens if it fails?", "declined"),
+        ("A co jeśli amount wynosi 0?", "zero"),
+    ],
+)
+def test_followup_tests_keep_the_condition_and_do_not_use_run_status_as_coverage(
+    demo, question, expected
+):
+    corpus = payments(demo)
+    for name, title in [
+        ("declined", "Card declined"),
+        ("zero", "When amount is 0"),
+        ("success", "Payment accepted"),
+    ]:
+        test = corpus.documents[0].model_copy(deep=True)
+        test.id = test.source.id = name
+        test.title = title
+        test.operation_id = None
+        test.kind = "execution" if name == "success" else "scenario"
+        test.content = title
+        test.payload = {
+            "operationIds": ["payOrder"],
+            "status": "failed" if name == "success" else "passed",
+        }
+        corpus.documents.append(test)
+
+    class Retriever:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            return corpus.documents[:limit]
+
+    service = KnowledgeService(corpus, Retriever(), EvidencePlanner())
+    start = Query(
+        service="payments",
+        question="POST /payments/{order_id}/pay, response",
+        snapshot_id="demo-v1",
+    )
+    first = service.query(start)
+    follow = service.query(
+        start.model_copy(update={"question": question, "conversation": first.conversation})
+    )
+    assert follow.conversation.last_question == question
+    answer = service.query(
+        start.model_copy(
+            update={"question": "Show me those tests", "conversation": follow.conversation}
+        )
+    )
+    assert [s.id for s in answer.sources] == [expected]
