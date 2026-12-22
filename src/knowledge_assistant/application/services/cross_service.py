@@ -8,10 +8,10 @@ from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Document
 
-from ..contracts import Answer, Query
+from ..contracts import Answer, Query, ServiceQuestion
 from ..errors import DependencyUnavailableError
 from .checkout_summary import summarize_checkout
-from .evidence_budget import select_evidence
+from .evidence_budget import Selection, select_evidence
 from .evidence_projection import MAX_INPUT_BYTES
 from .query_planning import SERVICE_NAMES, SearchTask, decompose, named_services
 from .retrieval_routing import Retrieve, ScopedSearch
@@ -34,12 +34,6 @@ def search_all(
     if focus:
         selected = [name for name in selected if name in focus]
     required = set(focus) or named or set(selected)
-    limitations = []
-    sections = []
-    sources = {}
-    partial = False
-    model_used = False
-
     tasks = {name: SearchTask(query, name, focus.get(name, "")) for name in selected}
 
     searches = {
@@ -94,6 +88,25 @@ def search_all(
                 spare -= replacement.input_bytes
                 budget.documents[name] = replacement.documents[name]
                 results[name] = plan(name)
+    return compose(query, subquestions, required, results, budget, retrieval_mode, is_demo, graph)
+
+
+def compose(
+    query: Query,
+    subquestions: list[ServiceQuestion],
+    required: set[str],
+    results: dict[str, Answer | None],
+    budget: Selection,
+    retrieval_mode: str,
+    is_demo: bool,
+    graph: DependencyGraph | None,
+) -> Answer:
+    limitations = []
+    sections = []
+    sources = {}
+    partial = False
+    model_used = False
+
     for name, (label, _) in SERVICE_NAMES.items():
         if name not in results:
             if name in required:
