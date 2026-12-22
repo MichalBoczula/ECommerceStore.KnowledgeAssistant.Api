@@ -1,6 +1,5 @@
 """Combine independently verified answers without inferring a call graph."""
 
-import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -9,33 +8,23 @@ from knowledge_assistant.domain.errors import EvidenceVerificationError
 
 from ..contracts import Answer, Query
 from ..errors import DependencyUnavailableError
-
-# LiveDocs publishes the Orders API and invoice operations together.
-SERVICE_NAMES = {
-    "invoices": (
-        "Orders / Invoices",
-        r"orders|(?<!name )(?<!sort )(?<!in )order|invoices?|zam[oó]wie[nń]\w*|faktur\w*",
-    ),
-    "products": ("Products", r"products?|produkt\w*"),
-    "payments": ("Payments", r"payments?|p[łl]atno[śs]\w*"),
-    "users": ("Users", r"users?|u[żz]ytkownik\w*"),
-}
+from .query_planning import SERVICE_NAMES, SearchTask, decompose, named_services
 
 
 def search_all(
     query: Query,
     available: set[str],
-    search_one: Callable[[Query], Answer],
+    search_one: Callable[[SearchTask], Answer],
     retrieval_mode: str,
     is_demo: bool,
 ) -> Answer:
     selected = [name for name in SERVICE_NAMES if name in available]
-    named = {
-        name
-        for name, (_, pattern) in SERVICE_NAMES.items()
-        if re.search(rf"\b(?:{pattern})\b", query.question, re.I)
-    }
-    required = named or set(selected)
+    named = named_services(query.question)
+    subquestions = decompose(query, named)
+    focus = {task.service: task.question for task in subquestions}
+    if focus:
+        selected = [name for name in selected if name in focus]
+    required = set(focus) or named or set(selected)
     limitations = []
     sections = []
     sources = {}
@@ -44,7 +33,7 @@ def search_all(
 
     def search(name: str) -> Answer | None:
         try:
-            return search_one(query.model_copy(update={"service": name}))
+            return search_one(SearchTask(query, name, focus.get(name, "")))
         except DependencyUnavailableError:
             return None
 
@@ -85,6 +74,7 @@ def search_all(
         request_id=str(uuid4()),
         snapshot_id=query.snapshot_id,
         service="all",
+        subquestions=subquestions,
         status="not_found" if not sections else "partial" if partial else "answered",
         answer_mode="model" if model_used else "evidence",
         retrieval_mode=retrieval_mode,

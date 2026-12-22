@@ -154,3 +154,27 @@ the Git blob. Missing paths never fall back to a model. Missing requested branch
 give partial results when another branch is supported. Single-service queries
 continue through their original pipeline. The intent rules cover explicit
 English and Polish dependency questions, not general compound query planning.
+
+## KA-07 · Checkout query planning
+
+Select `service=all` and an active snapshot. For example, ask “What if checkout
+fails with HTTP 504 for order A-12 without retrying the payment?” or “Co jeśli
+podczas checkout płatność dla zamówienia A-12 zostanie odrzucona bez ponowienia?”.
+
+A deterministic PL/EN planner scopes checkout searches to Orders / Invoices,
+Products and Payments, adding Users when named. It preserves the original
+question and identifiers alongside the service focus. At the request length
+limit the original text takes priority over extra search hints. The optional
+`subquestions` list shows planned scope, including services missing from the
+snapshot. A subquestion is not evidence that a step ran. No additional model
+call is used for planning. Service answers remain independently cited.
+
+For ambiguous single contract questions, e.g. “Show the payment response”,
+the API can return `partial` with `clarificationOptions` before retrieval.
+This covers competing methods on the same path, payment vs hosted checkout
+and invoice read variants. The options come from current OpenAPI sources.
+Resubmit the same question, service and snapshot with `operationSourceId`
+set to the selected option's `sourceId`. The server recomputes the candidates
+and rejects a source outside the choices. No session is needed. A stale
+snapshot still returns 409. Explicit comparisons, operation references and
+single-service requests retain their existing handling.

@@ -133,7 +133,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             request,
             404,
             "resource_not_found",
-            "The service is absent from the selected documentation snapshot.",
+            "The service or operation is absent from the selected query scope.",
         )
 
     async def unavailable(request: Request, exc: DependencyUnavailableError):

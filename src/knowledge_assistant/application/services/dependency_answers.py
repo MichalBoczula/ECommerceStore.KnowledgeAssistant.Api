@@ -9,7 +9,7 @@ from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Source
 
 from ..contracts import Answer, DependencyEdge, ExplanationSection, Query
-from .cross_service import SERVICE_NAMES
+from .query_planning import SERVICE_NAMES
 
 _INTENT = re.compile(
     r"\b(dependenc(?:y|ies)|depends? on|dependent on|calls?|invokes?|downstream|upstream|"
