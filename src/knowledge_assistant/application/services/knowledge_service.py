@@ -2,7 +2,7 @@ from functools import cached_property
 
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
-from knowledge_assistant.domain.models import Corpus
+from knowledge_assistant.domain.models import Corpus, Document
 
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import ResourceNotFoundError, SnapshotNotActiveError
@@ -64,21 +64,37 @@ class KnowledgeService:
             if dependency_question(body.question) and not checkout_flow(body.question):
                 return answer_dependencies(body, self.graph, self.corpus.is_demo)
             return search_all(
-                body, available, self._single, self.retriever.mode, self.corpus.is_demo
+                body,
+                available,
+                self._retrieve,
+                self._answer,
+                self.retriever.mode,
+                self.corpus.is_demo,
+                self._limit(body),
             )
         if body.service not in available or body.operation_source_id:
             raise ResourceNotFoundError()
         return self._single(SearchTask(body, body.service))
 
     def _single(self, task: SearchTask) -> Answer:
+        return self._answer(task, self._retrieve(task))
+
+    def _limit(self, body: Query) -> int:
+        return 50 if requests_endpoint_matrix(body.question) else self.max_candidates
+
+    def _retrieve(self, task: SearchTask) -> list[Document]:
         body = task.retrieval()
-        limit = 50 if requests_endpoint_matrix(body.question) else self.max_candidates
-        documents = self.retriever.search(body, limit)
+        documents = self.retriever.search(body, self._limit(body))
         if any(
             d.source.snapshot_id != body.snapshot_id or d.source.service != body.service
             for d in documents
         ):
             raise EvidenceVerificationError("Evidence escaped the requested scope")
+        return documents
+
+    def _answer(self, task: SearchTask, documents: list[Document]) -> Answer:
+        body = task.retrieval()
+        limit = self._limit(body)
         if task.operation:
             documents = [task.operation, *(d for d in documents if d.kind != "api_contract")][
                 :limit
