@@ -6,7 +6,18 @@ from knowledge_assistant.domain.common.model import Model
 from knowledge_assistant.domain.models import Source
 
 
+class Conversation(Model):
+    snapshot_id: str = Field(min_length=1, max_length=160)
+    service: str = Field(min_length=1, max_length=32)
+    topic: str = Field(min_length=3, max_length=4000)
+    last_question: str = Field(max_length=4000)
+    operation_source_ids: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        max_length=50
+    )
+
+
 class Query(Model):
+    conversation: Conversation | None = Field(default=None, exclude_if=lambda v: v is None)
     operation_source_id: str | None = Field(
         default=None, min_length=1, max_length=200, exclude_if=lambda v: v is None
     )
@@ -120,6 +131,7 @@ class OperationChoice(Model):
 
 
 class Answer(Model):
+    conversation: Conversation | None = Field(default=None, exclude_if=lambda v: v is None)
     subquestions: list[ServiceQuestion] = Field(default_factory=list, exclude_if=lambda v: not v)
     clarification_options: list[OperationChoice] = Field(
         default_factory=list, exclude_if=lambda v: not v

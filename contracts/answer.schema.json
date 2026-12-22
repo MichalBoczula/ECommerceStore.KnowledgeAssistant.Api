@@ -119,6 +119,53 @@
       "title": "ContractSection",
       "type": "object"
     },
+    "Conversation": {
+      "additionalProperties": false,
+      "properties": {
+        "snapshotId": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Snapshotid",
+          "type": "string"
+        },
+        "service": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Service",
+          "type": "string"
+        },
+        "topic": {
+          "maxLength": 4000,
+          "minLength": 3,
+          "title": "Topic",
+          "type": "string"
+        },
+        "lastQuestion": {
+          "maxLength": 4000,
+          "title": "Lastquestion",
+          "type": "string"
+        },
+        "operationSourceIds": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Operationsourceids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "snapshotId",
+        "service",
+        "topic",
+        "lastQuestion",
+        "operationSourceIds"
+      ],
+      "title": "Conversation",
+      "type": "object"
+    },
     "DependencyEdge": {
       "additionalProperties": false,
       "properties": {
@@ -585,6 +632,17 @@
   },
   "additionalProperties": false,
   "properties": {
+    "conversation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Conversation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "subquestions": {
       "items": {
         "$ref": "#/$defs/ServiceQuestion"

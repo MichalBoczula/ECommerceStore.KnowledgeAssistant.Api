@@ -208,3 +208,45 @@ def test_unknown_citation_is_rejected_even_when_claim_would_be_filtered(demo):
 
     with pytest.raises(EvidenceVerificationError):
         KnowledgeService(corpus, LocalRetriever(corpus), Planner()).query(query("Explain checkout"))
+
+
+def test_checkout_followups_refresh_each_service_without_reusing_old_answers(demo):
+    corpus = corpus_for(demo)
+    scenario = corpus.documents[-1].model_copy(deep=True)
+    scenario.id = scenario.source.id = "timeout"
+    scenario.kind = "scenario"
+    scenario.title = "Checkout timeout"
+    scenario.content = "The provider timed out."
+    corpus.documents.append(scenario)
+    searches = []
+
+    class Retriever:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            searches.append((body.service, body.question))
+            return [
+                d
+                for d in corpus.documents
+                if d.source.service == body.service
+                and (d.kind == "flow" or "those tests" in body.question)
+            ]
+
+    service = KnowledgeService(corpus, Retriever(), EvidencePlanner())
+    topic = query("Explain checkout for order AB-03")
+    first = service.query(topic)
+    assert first.conversation.operation_source_ids == []
+    failure = service.query(
+        query("What happens if it fails?").model_copy(update={"conversation": first.conversation})
+    )
+    assert all("AB-03" in text and "fails" in text for _, text in searches[3:])
+    assert all("failure" in part.question for part in failure.subquestions)
+    tests = service.query(
+        query("Show me those tests").model_copy(update={"conversation": failure.conversation})
+    )
+    assert len(searches) == 9 and {s for s, _ in searches[-3:]} == set(SERVICES)
+    assert all(
+        "AB-03" in text and "fails" in text and "those tests" in text for _, text in searches[-3:]
+    )
+    assert [s.id for s in tests.sources] == ["timeout"]
+    assert [s.type for s in tests.sections] == ["scenario"]

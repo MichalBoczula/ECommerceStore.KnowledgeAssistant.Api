@@ -19,6 +19,16 @@
             "title": "Clarificationoptions",
             "type": "array"
           },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dependencyEdges": {
             "items": {
               "$ref": "#/components/schemas/DependencyEdge"
@@ -377,6 +387,53 @@
         "title": "ContractSection",
         "type": "object"
       },
+      "Conversation": {
+        "additionalProperties": false,
+        "properties": {
+          "lastQuestion": {
+            "maxLength": 4000,
+            "title": "Lastquestion",
+            "type": "string"
+          },
+          "operationSourceIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Operationsourceids",
+            "type": "array"
+          },
+          "service": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Service",
+            "type": "string"
+          },
+          "snapshotId": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Snapshotid",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 4000,
+            "minLength": 3,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "service",
+          "topic",
+          "lastQuestion",
+          "operationSourceIds"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
       "DependencyEdge": {
         "additionalProperties": false,
         "properties": {
@@ -566,6 +623,16 @@
       "Query": {
         "additionalProperties": false,
         "properties": {
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "operationSourceId": {
             "anyOf": [
               {

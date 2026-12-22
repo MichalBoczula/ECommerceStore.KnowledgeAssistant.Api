@@ -33,7 +33,8 @@ _POLISH = re.compile(
 _FAILURE = re.compile(
     r"\b(fail\w*|errors?|invalid|reject\w*|declin\w*|retry|timeout\w*|timed? out|missing|"
     r"unavailable|cancel\w*|[45]\d\d|b[łl][aąeę]d\w*|odrzu\w*|niepowodz\w*|"
-    r"nieudan\w*|brak\w*|niedost[eę]pn\w*|limit czasu|ponow\w*|nie powiedzie\w*)\b",
+    r"nieudan\w*|brak\w*|niedost[eę]pn\w*|limit czasu|ponow\w*|"
+    r"nie powiedzie\w*|nie uda|zawiedzie)\b",
     re.I,
 )
 _TOPIC = re.compile(
@@ -154,6 +155,10 @@ def checkout_flow(question: str) -> bool:
     )
 
 
+def mentions_failure(question: str) -> bool:
+    return bool(_FAILURE.search(question))
+
+
 def synthesis_requested(question: str) -> bool:
     return checkout_flow(question) and not re.search(
         r"\b(compare|versus|vs|por[oó]wn\w*)\b", question, re.I
@@ -234,7 +239,12 @@ def operation_candidates(question: str, documents: list[Document]) -> list[Docum
 def clarify(
     query: Query, documents: list[Document], mode: str, demo: bool
 ) -> Answer | Document | None:
-    candidates = operation_candidates(query.question, documents)
+    return choose_operation(query, operation_candidates(query.question, documents), mode, demo)
+
+
+def choose_operation(
+    query: Query, candidates: list[Document], mode: str, demo: bool
+) -> Answer | Document | None:
     if query.operation_source_id:
         chosen = [d for d in candidates if d.source.id == query.operation_source_id]
         if len(candidates) < 2 or len(chosen) != 1:
