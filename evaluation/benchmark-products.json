@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "id": "benchmark-products-v1",
+  "description": "Held-out wording for paired context comparison. Reviewed facts reuse pinned source expectations.",
+  "isDemo": false,
+  "sourcePins": [
+    {
+      "service": "products",
+      "commitSha": "71f8a59f1d2cee84a90247de305901c6cb5dc7a6",
+      "bundleSha256": "3778159f7c3579610bfb0fd76c0068dbe11e7e7e547c0c2a7fe251ab3d548c53"
+    }
+  ],
+  "cases": [
+    {
+      "id": "delete-flow",
+      "question": "During DeleteMobilePhoneCommand what if the target phone was already inactive?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "sectionTypes": [
+          "explanation"
+        ],
+        "requiredSourcePaths": [
+          "sources/flows.json#/2"
+        ],
+        "allowedSourcePaths": [
+          "sources/flows.json#/2"
+        ],
+        "textFragments": [
+          "already inactive"
+        ]
+      }
+    },
+    {
+      "id": "rules",
+      "question": "List every constraint in the MobilePhonesValidationPolicy validation rules, including camera.",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "answered"
+        ],
+        "sectionTypes": [
+          "validation"
+        ],
+        "ruleTexts": [
+          "Common description cannot be null.",
+          "Name cannot be null or whitespace.",
+          "Description cannot be null or whitespace.",
+          "Brand cannot be null or whitespace.",
+          "Description2 cannot be null or whitespace.",
+          "Description3 cannot be null or whitespace.",
+          "Camera cannot be null or whitespace.",
+          "Mobile phone cannot be null."
+        ],
+        "rulesExact": true,
+        "requiredSourcePaths": [
+          "sources/validation-policies.json#/3"
+        ],
+        "allowedSourcePaths": [
+          "sources/validation-policies.json#/3"
+        ]
+      }
+    },
+    {
+      "id": "contract",
+      "question": "For UpdateMobilePhone, which HTTP method and path define the API contract?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "partial",
+          "answered"
+        ],
+        "sectionTypes": [
+          "api_contract"
+        ],
+        "contracts": [
+          {
+            "operationId": "UpdateMobilePhone",
+            "method": "PUT",
+            "path": "/mobile-phones/{id}"
+          }
+        ],
+        "requiredSourcePaths": [
+          "sources/openapi.json#/paths/~1mobile-phones~1{id}/put"
+        ],
+        "allowedSourcePaths": [
+          "sources/openapi.json#/paths/~1mobile-phones~1{id}/put"
+        ]
+      }
+    },
+    {
+      "id": "combined",
+      "question": "For POST /mobile-phones, give the request contract and the MobilePhonesValidationPolicy validation rules.",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "partial",
+          "answered"
+        ],
+        "sectionTypes": [
+          "validation",
+          "api_contract"
+        ],
+        "ruleTexts": [
+          "Common description cannot be null.",
+          "Name cannot be null or whitespace.",
+          "Description cannot be null or whitespace.",
+          "Brand cannot be null or whitespace.",
+          "Description2 cannot be null or whitespace.",
+          "Description3 cannot be null or whitespace.",
+          "Camera cannot be null or whitespace.",
+          "Mobile phone cannot be null."
+        ],
+        "rulesExact": true,
+        "contracts": [
+          {
+            "operationId": "CreateMobilePhone",
+            "method": "POST",
+            "path": "/mobile-phones"
+          }
+        ],
+        "requiredSourcePaths": [
+          "sources/validation-policies.json#/3",
+          "sources/openapi.json#/paths/~1mobile-phones/post"
+        ],
+        "allowedSourcePaths": [
+          "sources/validation-policies.json#/3",
+          "sources/openapi.json#/paths/~1mobile-phones/post"
+        ]
+      }
+    },
+    {
+      "id": "unsupported-dependency",
+      "question": "Does Products call Payroll to authorize a salary transfer?",
+      "service": "products",
+      "expect": {
+        "statuses": [
+          "not_found"
+        ]
+      }
+    }
+  ]
+}

@@ -43,7 +43,7 @@ def summary(report: dict) -> str:
     return "\n".join(rows)
 
 
-def run_evaluation(args) -> dict:
+def load_inputs(args):
     inputs = [args.corpus, args.suite]
     if args.ingestion_report:
         inputs.append(args.ingestion_report)
@@ -64,6 +64,11 @@ def run_evaluation(args) -> dict:
         if not (args.allow_demo and corpus.is_demo):
             raise ValueError("Real evaluation requires the successful ingestion report")
     validate_inputs(suite, corpus)  # Reject stale pins before constructing cloud clients.
+    return suite, corpus
+
+
+def run_evaluation(args) -> dict:
+    suite, corpus = load_inputs(args)
     settings = Settings(retrieval_mode=args.retrieval_mode, generation_mode=args.generation_mode)
     resources = []
     try:

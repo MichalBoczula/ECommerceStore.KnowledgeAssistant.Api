@@ -140,3 +140,89 @@ or semantic retrieval. Azure retrieval/index contents are unchanged.
 Next validation is the same Products suite against the indexed corpus in Azure/model
 mode, followed by human review of those answers. Documentation refresh and public-demo
 readiness follow that quality check.
+
+## KA-14 paired context benchmark
+
+Run the six synthetic questions offline with the deterministic evidence planner.
+
+```bash
+uv run knowledge benchmark --suite evaluation/benchmark-demo.json \
+  --corpus examples/demo-corpus.json --allow-demo --report artifacts/benchmark.json
+```
+
+For generation, use the reviewed Products publication pinned in
+`evaluation/benchmark-products.json`. This five-question set uses new wording
+over previously reviewed facts. Recheck source pins before changing snapshots.
+Use the same Azure configuration as for evaluation. Supply your deployment's
+input and output USD prices per million tokens to estimate generation charges.
+
+```bash
+uv run knowledge benchmark --suite evaluation/benchmark-products.json \
+  --corpus artifacts/active-corpus.json \
+  --ingestion-report artifacts/ingestion-report.json \
+  --retrieval-mode azure --generation-mode azure \
+  --input-usd-per-million "$INPUT_RATE" --output-usd-per-million "$OUTPUT_RATE" \
+  --report artifacts/products-benchmark.json
+```
+
+Use `--case-id combined` for one question first. The benchmark sends complete
+selected documents, including payloads, to the configured model in Azure mode.
+Run it only with evidence suitable for that deployment. The JSON report includes
+answer sections and source metadata.
+
+### Reading a comparison
+
+- Each question uses one verified snapshot and one planner. Full uses every
+  document in the selected service. RAG uses the first K hits (default 2).
+  Expanded passes those same hits through the API expansion policy with a
+  limit of max(12, 2K). Expansion can replace hits. Both arms share one search.
+- The experiment isolates context selection. It bypasses API routing, follow-ups,
+  exact shortcuts and agent retries. All arms use the same complete evidence
+  representation, model instructions and assembler. Generation order rotates.
+- `--max-bytes` limits the serialized evidence request (default 512000 UTF-8 bytes).
+  This excludes instructions, structured output schema and output reserve.
+  A byte-limit breach or provider context rejection records `context_overflow`.
+  No documents are dropped to make full context fit. Exit 1 signals an incomplete
+  comparison after report publication. Setup failures exit 2. Quality differences
+  are recorded for review. Infrastructure tests check the offline regression floor.
+- Use `pairedSummary` for comparisons across the same completed questions.
+  `summary` also reports each arm independently. Latency includes selection,
+  generation and assembly, charging shared search time to both retrieval arms.
+  Means are per completed case. Token counts come from provider usage, including
+  extra example calls. Missing usage or unconfigured prices yield null estimates.
+  A local abstention with zero model calls in Azure mode costs zero generation
+  tokens. Prices exclude embeddings, Search, hosting and cache discounts.
+- Fact recall averages per-question coverage of expected rules, operation tuples,
+  text fragments and any Allure case check. Abstention cases have no fact score.
+  Citation checks cover supplied source identities, expected paths, grounded rules,
+  original contracts and expected abstentions. Semantic entailment needs human
+  review. `judge` remains null. Inspect `reviewRequired` cases for disagreements
+  or failures, including the unsupported Products to Payroll call.
+
+### Reviewed offline results
+
+One run on demo-v1, seven Products documents, local keyword retrieval and the
+evidence planner. All 18 arms completed. No LLM ran, so these timings and byte
+counts cannot predict live token usage, cost or Azure latency.
+
+| Strategy | Passed | Citation checks | Mean fact recall (5 cases) | Mean bytes | Mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full | 5/6 | 6/6 | 100% | 9663 | 1.46 |
+| RAG | 5/6 | 5/6 | 80% | 3393 | 1.68 |
+| Expanded | 4/6 | 4/6 | 65% | 3130 | 1.62 |
+
+Manual review of both disagreements found the following.
+
+- **flow**. Full correctly cited “Persist mobile phone” but returned partial
+  because “validation” triggered an additional rule request. Both retrieval
+  variants selected validation and contract evidence and missed the flow.
+- **combined**. Full and raw RAG supplied the contract and three rules.
+  Expansion kept the contract alone. The fixture lacks operation IDs on
+  its validation policy, so the exact-route branch cannot verify a link.
+  Check the real publication before changing the policy. Inferring a
+  relationship from proximity risks attaching unrelated rules.
+
+All three abstained on the unsupported dependency. The execution check uses
+the observed passed status and Allure path. The demo has no verified link
+from the execution to a specific BDD example. The other checks agreed on
+the validation rules and the create contract.
