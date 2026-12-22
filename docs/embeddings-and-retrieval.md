@@ -240,3 +240,27 @@ A failed test status alone does not demonstrate coverage of a business failure.
 Unrecognized wording is handled as a standalone query. The Web client holds this
 context in memory and clears it on a service or snapshot switch, catalog reload
 or explicit reset.
+
+## KA-12 · Routing and selective retries
+
+The router runs after conversation resolution and before search. A whole HTTP
+method and path, optionally with a recognized contract, response or parameter
+request, uses the pinned OpenAPI snapshot and its linked examples directly.
+A missing route returns `not_found`. A route shared across services requires a
+choice. A route mentioned inside a larger process question remains a constraint.
+
+Explicit all-services dependency queries use the verified graph. Explanations use
+the configured retriever (Azure hybrid or local keyword). INFO events named
+`knowledge_route` record the strategy, service, attempt and reason without the
+question text. The v1 `retrievalMode` field continues to identify the configured
+retrieval backend or the graph. Use the strategy event to identify exact lookups.
+
+Each required service has at most two search attempts. Empty results, missing
+requested validation or OpenAPI evidence and a planner returning `not_found`
+can trigger one reformulation. It preserves the original constraints, scope and
+snapshot. If the reformulation would exceed 4,000 characters, it is skipped.
+Repeated IDs do not trigger another planning call. Provider outages, optional
+services and budget omissions do not trigger retries. A late retry after planning
+can only use the rejected service's slots and the remaining shared input bytes.
+Supported services keep their results. Unresolved gaps yield `partial` or
+`not_found` when no sections survive. A total provider outage remains an error.
