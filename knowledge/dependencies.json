@@ -1,0 +1,155 @@
+[
+  {
+    "caller": "invoices",
+    "callerRepository": "MichalBoczula/ECommerceStoreInvoice",
+    "callerRevision": "41f5f0b9976ecfd87916de3a568515da94de7c12",
+    "provider": "products",
+    "providerRepository": "MichalBoczula/ProductsCatalog",
+    "providerRevision": "71f8a59f1d2cee84a90247de305901c6cb5dc7a6",
+    "method": "POST",
+    "path": "/mobile-phones/by-ids",
+    "operationId": "GetMobilePhonesByIds",
+    "calls": [
+      {
+        "kind": "client_call",
+        "path": "src/ECommerceStoreInvoice.Infrastructure/ApiClients/Concret/Products/ExternalProductServiceClient.cs",
+        "line": 29,
+        "sha256": "2f02f595efad51195b77bd5e2dc3933d2d3885d451aad70899f92321ecf398f3"
+      }
+    ],
+    "pact": {
+      "kind": "consumer_pact",
+      "path": "contracts/pact/invoice-products.json",
+      "sha256": "bb9f50967fb3737d3f1d137d88e07187ade5524d7eae09ee567ef7ae82d1a97b",
+      "consumerRevision": "03169c98d64f630dd6ab2897a183f44e62557f71",
+      "interactions": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "caller": "payments",
+    "callerRepository": "MichalBoczula/ECommerceStorePayments",
+    "callerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+    "provider": "invoices",
+    "providerRepository": "MichalBoczula/ECommerceStoreInvoice",
+    "providerRevision": "41f5f0b9976ecfd87916de3a568515da94de7c12",
+    "method": "GET",
+    "path": "/orders/{orderId}",
+    "operationId": "GetOrderById",
+    "calls": [
+      {
+        "kind": "client_call",
+        "path": "src/ecommerce_store_payments/infrastructure/clients/orders/http_order_reader.py",
+        "line": 37,
+        "sha256": "b2eae571a9ab773024ac64191da36c2873808556189a292b9320cb55ef36b2f8"
+      },
+      {
+        "kind": "client_call",
+        "path": "src/ecommerce_store_payments/infrastructure/clients/orders/http_fulfillment.py",
+        "line": 45,
+        "sha256": "290034b7c79b876c440f02e4d9af60493a39361817f16ce28b3251178f638120"
+      }
+    ],
+    "pact": {
+      "kind": "consumer_pact",
+      "path": "contracts/pact/payments-invoice.json",
+      "sha256": "ba0c536fc408654e4fda1de8f107f95faf3c35c05d43f753540d98c8ab9ce750",
+      "consumerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+      "interactions": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  },
+  {
+    "caller": "payments",
+    "callerRepository": "MichalBoczula/ECommerceStorePayments",
+    "callerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+    "provider": "invoices",
+    "providerRepository": "MichalBoczula/ECommerceStoreInvoice",
+    "providerRevision": "41f5f0b9976ecfd87916de3a568515da94de7c12",
+    "method": "PATCH",
+    "path": "/orders/{orderId}/status",
+    "operationId": "UpdateOrderStatus",
+    "calls": [
+      {
+        "kind": "client_call",
+        "path": "src/ecommerce_store_payments/infrastructure/clients/orders/http_fulfillment.py",
+        "line": 57,
+        "sha256": "290034b7c79b876c440f02e4d9af60493a39361817f16ce28b3251178f638120"
+      }
+    ],
+    "pact": {
+      "kind": "consumer_pact",
+      "path": "contracts/pact/payments-invoice.json",
+      "sha256": "ba0c536fc408654e4fda1de8f107f95faf3c35c05d43f753540d98c8ab9ce750",
+      "consumerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+      "interactions": [
+        2
+      ]
+    }
+  },
+  {
+    "caller": "payments",
+    "callerRepository": "MichalBoczula/ECommerceStorePayments",
+    "callerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+    "provider": "invoices",
+    "providerRepository": "MichalBoczula/ECommerceStoreInvoice",
+    "providerRevision": "41f5f0b9976ecfd87916de3a568515da94de7c12",
+    "method": "GET",
+    "path": "/invoices/by-order/{orderId}",
+    "operationId": "GetInvoiceByOrderId",
+    "calls": [
+      {
+        "kind": "client_call",
+        "path": "src/ecommerce_store_payments/infrastructure/clients/orders/http_fulfillment.py",
+        "line": 85,
+        "sha256": "290034b7c79b876c440f02e4d9af60493a39361817f16ce28b3251178f638120"
+      }
+    ],
+    "pact": {
+      "kind": "consumer_pact",
+      "path": "contracts/pact/payments-invoice.json",
+      "sha256": "ba0c536fc408654e4fda1de8f107f95faf3c35c05d43f753540d98c8ab9ce750",
+      "consumerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+      "interactions": [
+        1,
+        9
+      ]
+    }
+  },
+  {
+    "caller": "payments",
+    "callerRepository": "MichalBoczula/ECommerceStorePayments",
+    "callerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+    "provider": "invoices",
+    "providerRepository": "MichalBoczula/ECommerceStoreInvoice",
+    "providerRevision": "41f5f0b9976ecfd87916de3a568515da94de7c12",
+    "method": "POST",
+    "path": "/invoices/{clientId}/{orderId}",
+    "operationId": "CreateInvoiceForOrder",
+    "calls": [
+      {
+        "kind": "client_call",
+        "path": "src/ecommerce_store_payments/infrastructure/clients/orders/http_fulfillment.py",
+        "line": 96,
+        "sha256": "290034b7c79b876c440f02e4d9af60493a39361817f16ce28b3251178f638120"
+      }
+    ],
+    "pact": {
+      "kind": "consumer_pact",
+      "path": "contracts/pact/payments-invoice.json",
+      "sha256": "ba0c536fc408654e4fda1de8f107f95faf3c35c05d43f753540d98c8ab9ce750",
+      "consumerRevision": "4b8e375dbc5a0092b2ec88c0fd8a51ee59fdcee8",
+      "interactions": [
+        0
+      ]
+    }
+  }
+]

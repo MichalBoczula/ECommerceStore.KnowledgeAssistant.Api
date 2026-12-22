@@ -10,6 +10,7 @@ from openai import OpenAIError
 from .application.contracts import Answer
 from .infrastructure.clients.embeddings import EmbeddingCache
 from .infrastructure.configuration.settings import Settings
+from .infrastructure.ingestion.dependencies import attach_dependencies
 from .infrastructure.ingestion.faq import FaqCatalog, attach_faq
 from .infrastructure.ingestion.json_source import read
 from .infrastructure.ingestion.livedocs import ingest_manifest
@@ -37,6 +38,7 @@ def main() -> None:
         "--strict-links", action="store_true", help="Fail on reconciliation warnings"
     )
     ingest.add_argument("--livedocs-base-url", default="")
+    ingest.add_argument("--dependencies", type=Path, help="Reviewed outbound call bindings")
     ingest.add_argument("--faq-catalog", type=Path, help="Reviewed English FAQ question aliases")
     for name in ("plan-index", "index"):
         command = commands.add_parser(name)
@@ -131,6 +133,8 @@ def main() -> None:
         inputs = {args.manifest.resolve(), args.projects.resolve()}
         if args.faq_catalog:
             inputs.add(args.faq_catalog.resolve())
+        if args.dependencies:
+            inputs.add(args.dependencies.resolve())
         outputs = {args.output.resolve(), args.report.resolve()}
         if len(outputs) != 2 or inputs & outputs:
             parser.error("Corpus, report and input manifests must use different paths")
@@ -148,14 +152,17 @@ def main() -> None:
                 registry=read(args.projects),
                 reports=services,
             )
-            if args.strict_links and any(s["warnings"] for s in services):
+            if catalog:
+                attach_faq(corpus, catalog)
+            warnings = (
+                attach_dependencies(corpus, read(args.dependencies)) if args.dependencies else []
+            )
+            if args.strict_links and (warnings or any(s["warnings"] for s in services)):
                 raise ValueError(
                     "Strict reconciliation failed; corpus and report were not published"
                 )
-            if catalog:
-                attach_faq(corpus, catalog)
             report = publish_import(
-                corpus, services, args.output, args.report, args.manifest_commit
+                corpus, services, args.output, args.report, args.manifest_commit, warnings
             )
         except (ValueError, OSError, KeyError, TypeError, BadZipFile) as error:
             # Avoid tracebacks containing source data, private paths or credentials.

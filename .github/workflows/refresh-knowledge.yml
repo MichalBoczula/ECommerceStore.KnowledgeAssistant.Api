@@ -109,6 +109,7 @@ jobs:
             --projects livedocs-source/manifests/projects.json --manifest-commit "$LIVEDOCS_SHA" \
             --cache "$RUNNER_TEMP/livedocs-cache" --download \
             --livedocs-base-url "$KA_LIVEDOCS_BASE_URL" --faq-catalog knowledge/faq-en.json \
+            --dependencies knowledge/dependencies.json \
             --output artifacts/active-corpus.json \
             --report artifacts/refresh/ingestion-report.json
       - name: Require reviewed offline Products evaluation before indexing

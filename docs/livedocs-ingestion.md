@@ -128,3 +128,56 @@ Azure's index statistics and validate representative questions against source ev
 Corpus activation and the production image are separate reviewable steps. The public
 Answer/OpenAPI contract is unchanged by ingestion, so this step requires no Kiota
 regeneration or frontend changes.
+
+## KA-05 · Directed service dependencies
+
+The refresh workflow supplies `--dependencies knowledge/dependencies.json` to ingestion.
+This file is reviewed API source, like the FAQ catalog. The extractor reads the exact
+Git objects selected by the latest LiveDocs manifest. It checks known Kiota call
+expressions, records file digests and line numbers and matches non-pending Pact
+requests by consumer, provider, method and path. Pact interaction indexes are
+zero-based. Pact contracts describe consumer expectations. They do not prove a
+production execution or provider verification.
+
+| Caller | Provider | Provider operation | Evidence at the initial pins |
+| --- | --- | --- | --- |
+| Orders / Invoices | Products | POST /mobile-phones/by-ids | Client call. The Pact references an older caller. |
+| Payments | Orders / Invoices | GET /orders/{orderId} | Two client calls and Pact |
+| Payments | Orders / Invoices | PATCH /orders/{orderId}/status | Client call and Pact |
+| Payments | Orders / Invoices | GET /invoices/by-order/{orderId} | Client call and Pact |
+| Payments | Orders / Invoices | POST /invoices/{clientId}/{orderId} | Client call and Pact |
+
+For each reviewed call, ingestion requires the pinned caller and provider
+repositories and revisions and a unique provider method/path with the expected
+operation ID in the same snapshot. No OpenAPI operation can establish a caller by
+itself. An older consumer Pact is excluded while an independently pinned call
+remains usable. Inspect `dependencyWarnings` in the ingestion report for missing
+or ambiguous matches. Strict links mode fails on these warnings.
+
+The corpus stores accepted `dependencies` separately from retrieval documents.
+The caller revision identifies each client file. The provider revision identifies
+the Pact file and provider operation. The corpus hash covers these bindings.
+No extra search documents, model calls or answer schema changes are required.
+Existing corpora without dependencies retain their original serialization.
+Graph traversal and answer synthesis are separate work.
+
+### Updating source pins
+
+Use local clones containing the commits listed in LiveDocs. The extractor reads
+Git blobs even if another branch is checked out. Review changes in the named
+adapters and generated client routes before accepting a new catalog. New
+adapters require explicit entries in `MAPPINGS`. This is a targeted extractor,
+not a general C# or Python call graph analyzer.
+
+```bash
+uv run python scripts/extract-dependencies.py \
+  --manifests ../ECommerceStore.LiveDocs/manifests \
+  --invoices ../ECommerceStoreInvoice --payments ../ECommerceStorePayments \
+  --products ../ProductsCatalog > dependencies.next.json &&
+  mv dependencies.next.json knowledge/dependencies.json
+git diff -- knowledge/dependencies.json
+uv run pytest tests/infrastructure/test_dependencies.py
+```
+
+Regenerate and review when either service revision changes. Refresh never
+fetches mutable source branches or silently reuses older bindings.
