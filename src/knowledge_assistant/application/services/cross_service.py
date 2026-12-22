@@ -5,18 +5,22 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.domain.models import Document
 
 from ..contracts import Answer, Query
 from ..errors import DependencyUnavailableError
+from .evidence_budget import select_evidence
 from .query_planning import SERVICE_NAMES, SearchTask, decompose, named_services
 
 
 def search_all(
     query: Query,
     available: set[str],
-    search_one: Callable[[SearchTask], Answer],
+    retrieve: Callable[[SearchTask], list[Document]],
+    answer_one: Callable[[SearchTask, list[Document]], Answer],
     retrieval_mode: str,
     is_demo: bool,
+    limit: int,
 ) -> Answer:
     selected = [name for name in SERVICE_NAMES if name in available]
     named = named_services(query.question)
@@ -31,21 +35,41 @@ def search_all(
     partial = False
     model_used = False
 
-    def search(name: str) -> Answer | None:
+    tasks = {name: SearchTask(query, name, focus.get(name, "")) for name in selected}
+
+    def search(name: str) -> list[Document] | None:
         try:
-            return search_one(SearchTask(query, name, focus.get(name, "")))
+            return retrieve(tasks[name])
         except DependencyUnavailableError:
             return None
 
-    # Bounded by the four supported services. Preserve display order despite concurrency.
     with ThreadPoolExecutor(max_workers=len(SERVICE_NAMES)) as pool:
-        results = dict(zip(selected, pool.map(search, selected), strict=True))
+        hits = dict(zip(selected, pool.map(search, selected), strict=True))
+        candidates = {name: docs for name, docs in hits.items() if docs is not None}
+        budget = select_evidence(tasks, candidates, required, limit)
+
+        def plan(name: str) -> Answer | None:
+            if hits[name] is None:
+                return None
+            try:
+                return answer_one(tasks[name], budget.documents[name])
+            except DependencyUnavailableError:
+                return None
+
+        results = dict(zip(selected, pool.map(plan, selected), strict=True))
     for name, (label, _) in SERVICE_NAMES.items():
         if name not in results:
             if name in required:
                 partial = True
                 limitations.append(f"{label} is absent from the selected snapshot.")
             continue
+        if name in budget.omitted:
+            partial = True
+            count = budget.omitted[name]
+            noun = "document" if count == 1 else "documents"
+            limitations.append(
+                f"{label}: the shared evidence budget excluded {count} retrieved {noun}."
+            )
         answer = results[name]
         if answer is None:
             if not any(results.values()):
@@ -54,7 +78,7 @@ def search_all(
             limitations.append(f"{label} could not be queried.")
             continue
         if answer.status == "not_found":
-            if name in required:
+            if name in required and name not in budget.omitted:
                 partial = True
                 limitations.append(f"{label}: no supporting evidence found.")
             continue

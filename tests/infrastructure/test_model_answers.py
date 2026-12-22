@@ -5,10 +5,12 @@ import httpx
 import pytest
 from openai import BadRequestError, OpenAIError
 
+from knowledge_assistant.application.contracts import Query
 from knowledge_assistant.application.errors import DependencyUnavailableError
 from knowledge_assistant.application.planning import AnswerPlan, PlanSection
 from knowledge_assistant.application.services.evidence_catalog import policy_rules
 from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
+from knowledge_assistant.application.services.knowledge_service import KnowledgeService
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.infrastructure.configuration.settings import Settings
 from knowledge_assistant.infrastructure.planning.evidence_context import (
@@ -252,3 +254,68 @@ def test_unrelated_question_can_return_not_found_without_an_invented_answer(demo
     empty = AnswerPlan(status="not_found", sections=[], limitations=["No relevant evidence."])
     result = planner(lambda **_: response(empty)).plan("Explain astronomy", demo.corpus.documents)
     assert result.status == "not_found" and result.sections == []
+
+
+def test_shared_budget_bounds_actual_model_inputs_and_preserves_citations(demo):
+    seed = demo.corpus.documents[0]
+    docs = []
+    for name, count in (("products", 50), ("payments", 1), ("invoices", 1)):
+        for index in range(count):
+            key = f"{name}-{index}"
+            source = seed.source.model_copy(
+                update={"service": name, "id": f"src-{key}", "path": key}
+            )
+            docs.append(
+                seed.model_copy(
+                    update={
+                        "id": key,
+                        "source": source,
+                        "kind": "flow",
+                        "title": "Checkout",
+                        "content": "📱" * 850,
+                        "payload": {},
+                        "operation_id": None,
+                    }
+                )
+            )
+    corpus = demo.corpus.model_copy(update={"documents": docs})
+    calls = []
+
+    class Retriever:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            return [d for d in docs if d.source.service == body.service][:limit]
+
+    def parse(**kwargs):
+        calls.append(kwargs["input"])
+        first = json.loads(kwargs["input"])["evidence"][0]
+        section = PlanSection(
+            type="explanation",
+            title="Checkout",
+            text="Checkout",
+            source_ids=[first["sourceId"]],
+            document_id=None,
+            rule_ids=[],
+            generated_example_json=None,
+        )
+        return response(AnswerPlan(status="answered", sections=[section], limitations=[]))
+
+    service = KnowledgeService(corpus, Retriever(), planner(parse), max_candidates=50)
+    answer = service.query(
+        Query(
+            question="Compare checkout in Orders, Products and Payments",
+            service="all",
+            snapshot_id=corpus.snapshot_id,
+        )
+    )
+    assert len(calls) == 3
+    assert 58_000 < sum(len(call.encode()) for call in calls) <= MAX_INPUT_BYTES
+    products = [
+        e for call in calls for e in json.loads(call)["evidence"] if e["service"] == "products"
+    ]
+    assert answer.status == "partial"
+    assert {s.id for s in answer.sources} == {"src-products-0", "src-payments-0", "src-invoices-0"}
+    assert [item for item in answer.limitations if "shared evidence" in item] == [
+        f"Products: the shared evidence budget excluded {50 - len(products)} retrieved documents."
+    ]
