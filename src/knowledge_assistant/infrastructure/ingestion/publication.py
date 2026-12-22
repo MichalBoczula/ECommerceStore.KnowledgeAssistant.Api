@@ -17,11 +17,16 @@ def publish_import(
     output: Path,
     report_path: Path,
     manifest_commit: str | None = None,
+    dependency_warnings: list[str] | None = None,
 ) -> dict:
     if output.resolve() == report_path.resolve():
         raise ValueError("Corpus and report must use different output paths")
     data = (corpus.model_dump_json(by_alias=True, indent=2) + "\n").encode()
     report = ingestion_report(corpus, services, digest(data), len(data), manifest_commit)
+    if corpus.dependencies or dependency_warnings:
+        report["dependencies"] = [edge.model_dump(by_alias=True) for edge in corpus.dependencies]
+        report["dependencyWarnings"] = dependency_warnings or []
+        report["warnings"] += len(report["dependencyWarnings"])
     staged = []
     try:
         for path, content in (

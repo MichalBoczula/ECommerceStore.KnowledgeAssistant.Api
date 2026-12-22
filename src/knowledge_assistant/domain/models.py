@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, JsonValue
 
 from .common.model import Model
+from .dependencies import Dependency
 
 
 class Source(Model):
@@ -34,3 +35,4 @@ class Corpus(Model):
     manifest_sha256: str
     is_demo: bool = False
     documents: list[Document]
+    dependencies: list[Dependency] = Field(default_factory=list, exclude_if=lambda value: not value)

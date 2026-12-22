@@ -174,3 +174,12 @@ def test_cli_ingests_faq_and_evaluates_held_out_wording(tmp_path, bundle_factory
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 2
+
+
+def test_reviewed_dependencies_skip_other_service_revisions(tmp_path, bundle_factory, monkeypatch):
+    output, report, *_ = command(
+        tmp_path, bundle_factory, monkeypatch, "--dependencies", "knowledge/dependencies.json"
+    )
+    main()
+    assert "dependencies" not in read(output)
+    assert len(read(report)["dependencyWarnings"]) == 5
