@@ -177,3 +177,66 @@ def test_api_lookup_does_not_trigger_graph():
 def test_unknown_service_is_not_an_overview(ask):
     assert ask("Show dependencies for Shipping")["status"] == "not_found"
     assert len(ask("Show dependencies")["dependencyEdges"]) == 2
+
+
+@pytest.mark.parametrize("polish", [True, False])
+def test_checkout_synthesis_cites_the_bound_operation_and_direction(polish):
+    corpus = corpus_for([(PAY, ORD), (ORD, CAT), (USR, CAT)])
+    for doc in corpus.documents:
+        doc.payload.update(
+            operationId=doc.operation_id,
+            mediaType="application/json",
+            operation={"responses": {"409": {"description": "Order locked"}}},
+        )
+        doc.title = "Checkout"
+        doc.content = "Checkout"
+    with TestClient(create_app(corpus=corpus)) as client:
+        question = "Jak działa checkout?" if polish else "Explain checkout"
+        response = client.post(
+            "/api/v1/query", json={"service": "all", "snapshotId": "v1", "question": question}
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "partial"
+    first = body["sections"][0]
+    assert first["title"] == ("Realizacja zamówienia" if polish else "Checkout overview")
+    assert ("kolejności" if polish else "execution order") in first["content"]
+    assert "HTTP 409 Order locked" in first["content"]
+    assert "GET /products" in first["content"]
+    assert {(e["caller"], e["provider"]) for e in body["dependencyEdges"]} == {
+        (PAY, ORD),
+        (ORD, CAT),
+    }
+    sources = {s["id"]: s for s in body["sources"]}
+    assert set(first["sourceIds"]) == set(sources)
+    assert {s["service"] for s in sources.values()} == {PAY, ORD, CAT}
+    for edge in body["dependencyEdges"]:
+        call, contract = (sources[s] for s in edge["sourceIds"])
+        assert call["service"] == edge["caller"] and call["path"].endswith("#L4")
+        assert contract["service"] == edge["provider"]
+
+
+def test_checkout_only_links_operations_supported_by_the_answer():
+    corpus = corpus_for([(PAY, ORD), (ORD, CAT)])
+    for doc in corpus.documents:
+        if doc.source.service == ORD:
+            extra = doc.model_copy(deep=True)
+            extra.id = extra.source.id = "cart"
+            extra.title = extra.content = "Checkout"
+            extra.kind = "flow"
+            extra.operation_id = None
+            corpus.documents.append(extra)
+            break
+    for doc in corpus.documents:
+        if doc.source.service in (CAT, PAY):
+            doc.title = doc.content = "Checkout"
+    with TestClient(create_app(corpus=corpus)) as client:
+        response = client.post(
+            "/api/v1/query",
+            json={"service": "all", "snapshotId": "v1", "question": "Explain checkout"},
+        )
+    body = response.json()
+    assert body["status"] == "partial"
+    assert [(e["caller"], e["provider"]) for e in body["dependencyEdges"]] == [(ORD, CAT)]
+    assert "GET /invoices" not in body["sections"][0]["content"]
+    assert any("Payments" in item for item in body["limitations"])

@@ -112,6 +112,10 @@ class ModelPlanner:
                 "unresolved relationships and contentLimited evidence in limitations. "
                 "Empty unused text/ruleIds fields; null unused document/example fields. "
                 "Do not imply exhaustive coverage from the retrieved subset. "
+                "For a scoped checkout question, explain the local actor, action and supported "
+                "failure outcome concisely in the original language. Cite the applicable flow "
+                "and operation. Keep BDD and Allure in separate scenario sections. Never infer "
+                "another service's actions, call direction, retries or cross-service order. "
                 "The application renders source links from verified evidence IDs."
             ),
             body=context.body,

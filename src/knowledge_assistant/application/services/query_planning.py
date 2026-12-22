@@ -154,11 +154,21 @@ def checkout_flow(question: str) -> bool:
     )
 
 
+def synthesis_requested(question: str) -> bool:
+    return checkout_flow(question) and not re.search(
+        r"\b(compare|versus|vs|por[oó]wn\w*)\b", question, re.I
+    )
+
+
+def polish_question(question: str) -> bool:
+    return bool(_POLISH.search(question))
+
+
 def decompose(query: Query, named: set[str]) -> list[ServiceQuestion]:
     q = query.question
     if not checkout_flow(q):
         return []
-    pl = bool(_POLISH.search(q))
+    pl = polish_question(q)
     prompts = _FAILURE_FOCUS if _FAILURE.search(q) else _FOCUS
     result = []
     for service, questions in prompts.items():

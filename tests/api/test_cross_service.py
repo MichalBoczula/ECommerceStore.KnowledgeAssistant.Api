@@ -117,3 +117,25 @@ def test_independent_search_budgets_and_incomplete_results(demo, failure):
     assert answer.status == "partial"
     assert any("Payments" in item for item in answer.limitations)
     assert {s.service for s in answer.sources} == {"invoices", "products"}
+
+
+def test_checkout_without_links_combines_supported_actions_and_flags_direction(demo):
+    corpus = corpus_for(demo)
+    service = KnowledgeService(corpus, LocalRetriever(corpus), EvidencePlanner())
+    answer = service.query(query("Explain checkout"))
+    assert answer.status == "partial"
+    assert not answer.dependency_edges
+    summary = answer.sections[0]
+    assert set(summary.source_ids) == {d.source.id for d in corpus.documents}
+    assert all(doc.content in summary.content for doc in corpus.documents)
+    assert any("direction" in note for note in answer.limitations)
+    assert "execution order" in summary.content
+
+
+def test_checkout_without_evidence_keeps_not_found(demo):
+    corpus = corpus_for(demo)
+    retriever = LocalRetriever(corpus)
+    retriever.search = lambda body, limit: []
+    answer = KnowledgeService(corpus, retriever, EvidencePlanner()).query(query("Explain checkout"))
+    assert answer.status == "not_found"
+    assert not answer.sections and not answer.dependency_edges and not answer.sources

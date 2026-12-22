@@ -181,3 +181,21 @@ Identical document IDs with identical content count once. Conflicting identities
 In Azure, budget for one search and embedding pass per service and potentially separate model planning per service. Sections are grouped by service in a stable display order. A shared operation name or result order does not prove a call between services.
 
 When decomposition supplies a service list, searches are scoped to that list. Otherwise explicit English and Polish service mentions flag missing coverage. Without a recognized name, coverage is checked for every available service. Missing required evidence or an unavailable provider yields partial results when other evidence exists. No evidence yields not_found. A complete provider outage remains an error. Mixed snapshots, out-of-scope evidence and ambiguous citations fail the request. The single-service contract is unchanged.
+
+## KA-09 · Cited checkout overview
+
+Ask “Jak działa checkout?” or “What happens if checkout fails?” with `service=all`.
+A leading explanation combines the cited service answers, contract errors, expected
+scenarios and separately labeled Allure outcomes. The original sections retain exact
+schemas, validation rules and test details. Explicit service comparisons keep their
+side-by-side grouping. Direct dependency queries still use the graph alone.
+
+Only actors with evidence in the answer participate. A verified call needs the cited
+provider contract or an explicit link to its operation. Each edge cites the client
+code and provider contract, plus Pact evidence when available. API failure responses
+describe possible outcomes. They do not prove that a failure happened or triggered
+a retry. The current snapshot lacks correlated runtime traces, so checkout overviews
+are partial even with full graph coverage. Empty results remain not_found.
+
+The overview is assembled locally from existing scoped plans and the snapshot graph.
+It adds no search or model round trip and uses the existing v1 response fields.

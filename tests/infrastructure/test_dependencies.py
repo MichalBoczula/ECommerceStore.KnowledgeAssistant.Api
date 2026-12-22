@@ -188,3 +188,36 @@ def test_real_catalog_preserves_parallel_operations_and_excludes_stale_pact():
     assert [s.path for s in answer.sources if s.path.startswith("contracts/pact/")] == [
         "contracts/pact/payments-invoice.json"
     ]
+
+
+def test_checkout_with_pinned_catalog_keeps_actual_directions_and_pact_citations():
+    from knowledge_assistant.application.contracts import Query
+    from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
+    from knowledge_assistant.application.services.knowledge_service import KnowledgeService
+    from knowledge_assistant.infrastructure.retrieval.local_retriever import LocalRetriever
+
+    corpus = snapshot()
+    attach_dependencies(corpus, CATALOG)
+    # Use one cited flow per actor, explicitly linked to its own provider operations.
+    for service in ("invoices", "payments", "products"):
+        docs = [d for d in corpus.documents if d.source.service == service]
+        flow = docs[0].model_copy(deep=True)
+        flow.source.id = flow.id = "flow-" + service
+        flow.operation_id = None
+        flow.kind = "flow"
+        flow.title = "Checkout"
+        flow.content = "Checkout " + service
+        flow.payload["operationIds"] = [d.operation_id for d in docs if d.operation_id]
+        corpus.documents.append(flow)
+    service = KnowledgeService(corpus, LocalRetriever(corpus), EvidencePlanner())
+    answer = service.query(
+        Query(service="all", snapshot_id="test-v1", question="Jak działa checkout?")
+    )
+    assert answer.status == "partial"
+    summary = answer.sections[0]
+    assert "Payments wywołuje Orders / Invoices, aby zmienić status zamówienia" in summary.content
+    assert "Orders / Invoices wywołuje Products, aby pobrać telefony" in summary.content
+    assert "Orders / Invoices wywołuje Payments" not in summary.content
+    assert len(answer.dependency_edges) == 5
+    assert all(set(edge.source_ids) <= set(summary.source_ids) for edge in answer.dependency_edges)
+    assert any(s.title.startswith("Pact") and s.id in summary.source_ids for s in answer.sources)
