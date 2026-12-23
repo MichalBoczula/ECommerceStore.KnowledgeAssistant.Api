@@ -111,6 +111,63 @@ def https_url(value: str) -> str:
     return value.rstrip("/")
 
 
+MODEL_CASES = {
+    "products": "products-01",
+    "users": "users-01",
+    "invoices": "invoices-01",
+    "payments": "payments-01",
+}
+
+
+def build_refresh_suite(directory: Path) -> dict:
+    """Bind all reviewed cases and source pins to one immutable evaluation input."""
+    from knowledge_assistant.application.evaluation.models import EvaluationSuite
+
+    products = EvaluationSuite.model_validate(read(directory / "products-v1.json"))
+    allure = EvaluationSuite.model_validate(read(directory / "allure-v1.json"))
+    extra = read(directory / "service-contracts-v1.json")
+    if products.is_demo or allure.is_demo or products.source_pins[0] not in allure.source_pins:
+        raise ValueError("Incompatible refresh suite pins")
+    cases = [*products.cases, *allure.cases]
+    for service, operations in extra.items():
+        for index, (operation, method, path) in enumerate(operations, 1):
+            source = "sources/openapi.json#/paths/" + path.replace("/", "~1") + "/" + method.lower()
+            cases.append(
+                dict(
+                    id=f"{service}-{index:02}",
+                    service=service,
+                    question=f"Show the JSON contract for {operation} with method and path.",
+                    expect=dict(
+                        statuses=["answered", "partial"],
+                        sectionTypes=["api_contract"],
+                        contracts=[dict(operationId=operation, method=method, path=path)],
+                        requiredSourcePaths=[source],
+                    ),
+                )
+            )
+        cases.append(
+            dict(
+                id=f"{service}-unsupported",
+                service=service,
+                question="GET /unsupported-payroll-transfers",
+                expect=dict(statuses=["not_found"]),
+            )
+        )
+    suite = EvaluationSuite(
+        id="refresh-services-v1",
+        is_demo=False,
+        source_pins=allure.source_pins,
+        description="Reviewed contracts, rules, business flows and Allure executions.",
+        cases=cases,
+    )
+    if {pin.service for pin in suite.source_pins} != set(MODEL_CASES) or not all(
+        any(c.service == service and c.id == case_id for c in suite.cases)
+        for service, case_id in MODEL_CASES.items()
+    ):
+        raise ValueError("Missing refresh service coverage")
+    return suite.model_dump(mode="json", by_alias=True)
+
+
 def prepare_plan(
     selection: dict,
     publication: dict,
@@ -245,8 +302,11 @@ def verify_release(
     from knowledge_assistant.application.evaluation.models import EvaluationSuite
 
     expected = EvaluationSuite.model_validate(read(suite_path))
-    for report, mode, count in [(retrieval, "evidence", len(expected.cases)), (model, "model", 1)]:
-        case_ids = {c.id for c in expected.cases} if mode == "evidence" else {"products-01"}
+    for report, mode in [(retrieval, "evidence"), (model, "model")]:
+        case_ids = (
+            {c.id for c in expected.cases} if mode == "evidence" else set(MODEL_CASES.values())
+        )
+        count = len(case_ids)
         if (
             report.get("suiteId") != expected.id
             or report.get("corpusFileSha256") != file_sha
@@ -269,8 +329,11 @@ def verify_release(
             )
         ):
             raise ValueError("Live evaluation did not pass for the exact release corpus")
-    if model["cases"][0]["id"] != "products-01":
-        raise ValueError("Core model evaluation case is missing")
+    if any(
+        r.get("answerMode") != "model" or MODEL_CASES.get(r.get("service")) != r["id"]
+        for r in model["cases"]
+    ):
+        raise ValueError("Every service needs a generated model answer")
     return dict(
         snapshotId=corpus.snapshot_id,
         manifestSha256=corpus.manifest_sha256,
@@ -312,7 +375,7 @@ def handoff(plan: dict, verified: dict, image: dict) -> dict:
         livedocsImage=plan["livedocsImage"],
         searchEndpoint=config["searchEndpoint"],
         **verified,
-        evaluation=dict(retrievalCases="all", modelCases=["products-01"]),
+        evaluation=dict(retrievalCases="all", modelCases=list(MODEL_CASES.values())),
         terraform=dict(
             app_images=dict(knowledge_api=reference, livedocs=plan["livedocsImage"]),
             knowledge_runtime_mode="azure",
@@ -338,6 +401,7 @@ def validate_receipt(plan: dict, receipt: dict) -> None:
         or receipt.get("embeddingProfile") != plan["embeddingProfile"]
         or receipt.get("manifestSha256") != plan["manifestSha256"]
         or receipt.get("searchEndpoint") != plan["configuration"]["searchEndpoint"]
+        or receipt.get("evaluation", {}).get("modelCases") != list(MODEL_CASES.values())
         or receipt.get("deploymentApplied") is not False
     ):
         raise ValueError("Cached handoff differs from the selected release")

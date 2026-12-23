@@ -25,6 +25,13 @@ def summary(report: dict) -> str:
         "",
         f"Snapshot: `{report['snapshotId']}`. Documents: {report['corpusDocuments']}.",
         "",
+        "| Service | Passed | Total |",
+        "| --- | ---: | ---: |",
+        *(
+            f"| {name} | {stats['passed']} | {stats['total']} |"
+            for name, stats in report["byService"].items()
+        ),
+        "",
         "| Case | Result | Failed checks |",
         "| --- | --- | --- |",
     ]

@@ -39,16 +39,14 @@ def validate_inputs(suite: EvaluationSuite, corpus: Corpus) -> None:
             raise ValueError("Evaluation expects a source absent from the pinned corpus")
 
 
-class RecordedRetriever:
-    def __init__(self, inner: KnowledgeRetriever):
-        self.inner = inner
-        self.mode = inner.mode
-        self.documents: list[Document] = []
+class EvaluationService(KnowledgeService):
+    """Observe the final evidence batch, including exact lookups and retries."""
 
-    def search(self, query: Query, limit: int = 12) -> list[Document]:
-        found = self.inner.search(query, limit)
-        self.documents = [d.model_copy(deep=True) for d in found]
-        return found
+    documents: list[Document]
+
+    def _answer(self, task, documents, follow=None):
+        self.documents = [d.model_copy(deep=True) for d in documents]
+        return super()._answer(task, documents, follow)
 
 
 def _cited_allure_cases(answer: Answer, by_source: dict[str, Document], corpus: Corpus) -> set[str]:
@@ -206,20 +204,20 @@ def evaluate_suite(
     max_candidates: int = 12,
 ) -> dict:
     validate_inputs(suite, corpus)
-    recorded = RecordedRetriever(retriever)
-    service = KnowledgeService(corpus, recorded, planner, max_candidates)
+    service = EvaluationService(corpus, retriever, planner, max_candidates)
     results = []
     for case in suite.cases:
-        recorded.documents = []
+        service.documents = []
         started = perf_counter()
-        result = {"id": case.id}
+        result = {"id": case.id, "service": case.service}
         try:
             answer = service.query(
                 Query(question=case.question, service=case.service, snapshot_id=corpus.snapshot_id)
             )
-            checks = checks_for(case, answer, recorded.documents, corpus)
+            checks = checks_for(case, answer, service.documents, corpus)
             result.update(
                 status=answer.status,
+                answerMode=answer.answer_mode,
                 checks=checks,
                 failures=[k for k, v in checks.items() if not v],
                 citedSourcePaths=sorted(s.path for s in answer.sources),
@@ -238,7 +236,7 @@ def evaluate_suite(
             if isinstance(exc, AnswerAssemblyError):
                 result["assemblyError"] = exc.code
         required = set(case.expect.required_source_paths)
-        retrieved = {d.source.path for d in recorded.documents}
+        retrieved = {d.source.path for d in service.documents}
         result.update(
             passed=not result["failures"],
             retrievedSourcePaths=sorted(retrieved),
@@ -266,6 +264,15 @@ def evaluate_suite(
         "answerMode": planner.mode,
         "retrievalMode": retriever.mode,
         "maxCandidates": max_candidates,
+        "byService": {
+            name: {
+                "total": len(rows),
+                "passed": sum(r["passed"] for r in rows),
+                "failures": {r["id"]: r["failures"] for r in rows if not r["passed"]},
+            }
+            for name in sorted({c.service for c in suite.cases})
+            if (rows := [r for r in results if r["service"] == name])
+        },
         "total": len(results),
         "passed": passed,
         "failed": len(results) - passed,

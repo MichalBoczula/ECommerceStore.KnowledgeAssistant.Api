@@ -1,0 +1,20 @@
+{
+  "users": [
+    ["CreateCustomer", "POST", "/customers"],
+    ["GetCustomerByExternalId", "GET", "/customers/external/{externalId}"],
+    ["UpdateIndividualData", "PUT", "/customers/{id}/individual"],
+    ["AddProductToFavorites", "POST", "/favorites/clients/{clientId}"]
+  ],
+  "invoices": [
+    ["CreateInvoiceForOrder", "POST", "/invoices/{clientId}/{orderId}"],
+    ["GetInvoiceByOrderId", "GET", "/invoices/by-order/{orderId}"],
+    ["GetShoppingCartByClientId", "GET", "/shopping-carts/client/{clientId}"],
+    ["GetOrdersByClientId", "GET", "/orders/client/{clientId}"]
+  ],
+  "payments": [
+    ["createOrderCheckout", "POST", "/payments/{order_id}/checkout"],
+    ["payOrder", "POST", "/payments/{order_id}/pay"],
+    ["getPaymentByOrderId", "GET", "/payments/order/{order_id}"],
+    ["receiveStripeWebhook", "POST", "/payments/webhooks/stripe"]
+  ]
+}

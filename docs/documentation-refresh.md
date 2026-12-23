@@ -21,16 +21,21 @@ Azure Storage backend, or delete source archives/old index scopes.
    The same catalog maps FAQs to stable Allure scenario IDs. Ingestion resolves the
    IDs against the selected bundle and records the observed test name, status and
    Behaviors URL in `faqAllureExamples` in the ingestion report.
-5. Require all 25 reviewed Products cases in local/evidence mode. A changed Products
-   publication needs a reviewed suite/pin update; automation cannot silently approve it.
-   Require the contract and Allure checks in `evaluation/allure-v1.json` for Products,
-   Users, Orders/Invoices and Payments before spending embedding quota.
+5. Run all 48 offline cases against the same snapshot before spending embedding quota.
+   The combined suite in `artifacts/refresh/suite.json` includes the 25 Products checks,
+   two Allure checks per service, four named contracts and one unsupported route for
+   each of Users, Orders/Invoices and Payments. The extra contract triples are reviewed
+   in `evaluation/service-contracts-v1.json` against the pins in `evaluation/allure-v1.json`.
+   Every case runs even if another answer fails. Invalid pins stop setup immediately.
+   Check the Actions summary or the report's `byService` for failing case IDs and checks.
 6. Plan and enforce input/vector budgets, then complete indexing. A valid existing
    completion marker plus visible chunk count avoids repeating corpus embedding calls,
    even with an empty local embedding cache. Corrupt markers fail instead of authorizing reuse.
-7. Require the 25 Products cases and the four-service Allure suite against real
-   hybrid retrieval in evidence mode using a query key. Then run the combined
-   Products case (`products-01`) in model mode and verify its JSON request example.
+7. Repeat all 48 cases with the hybrid retriever configured. Exact routes
+   use local lookup as in the API. Then require four generated answers, one per
+   service. The Products check retains its JSON example assertion. Users, Orders/Invoices
+   and Payments must return the expected operation, method, path and original source.
+   A deterministic shortcut cannot pass the model gate. A failed stage blocks publication.
    Record the retrieval ranks for `evaluation/faq-en.json` in `faq-evaluation.json`.
    These paraphrases are used only during evaluation. Misses are reported for review.
 8. Verify reports agree on the corpus, published manifests, profile, configuration and
@@ -122,8 +127,8 @@ is limited to the two named repositories and their existing `ci.yml` publication
 These are workload guards, not price estimates or a guarantee that the index fits the
 50 MB Free Search quota. Azure index overhead and retained snapshots also consume
 capacity. Review the plan/storage reports before increasing limits. No automatic tier
-upgrade, old-snapshot deletion or index-name switch occurs. The 25 retrieval cases make
-query embeddings, and the core model case makes another query embedding/chat request;
+upgrade, old-snapshot deletion or index-name switch occurs. The 48 retrieval cases can make
+query embeddings, and the four model cases add query embeddings and chat requests.
 existing provider SDK retry behavior can add attempts. Indexing records measured
 embedding usage; chat cost/usage monitoring belongs to public-demo readiness.
 
