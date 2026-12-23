@@ -13,7 +13,10 @@ from .query_planning import named_services, polish_question
 
 # These patterns can withhold prose. They can never authorize an integration.
 _RELATION = re.compile(
-    r"[-=]+>|<[-=]+|[→←↔⇒⟶]|\b(?:calls?|called|calling|invok\w*|depends?|dependency|dependencies|"
+    r"[-=]+>|<[-=]+|[→←↔⇒⟶]|\b(?:"
+    # Local EF persistence in a flow step. Keep qualified targets like SaveChanges.Payments.
+    r'(?:calls?|called|calling)(?! SaveChanges(?:Async)?(?:\(\))?(?:$|[";,!?]|\.(?:$|["\s])))|'
+    r"invok\w*|depends?|dependency|dependencies|"
     r"downstream|upstream|sends?\b.*?\bto|forwards?\b.*?\bto|delegat\w*|"
     r"connects? to|communicates? with|requests?\b.*?\bfrom|publishes? to|"
     r"wywo[łl]\w*|zale[zż]y od|zale[zż]no[śs]\w*|odpyt\w*|korzysta\w* z|wysy[łl]\w*\b.*?\bdo|"
