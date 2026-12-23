@@ -144,6 +144,7 @@ def main() -> None:
                         "passed",
                         "failed",
                         "expectedSourceRecall",
+                        "byService",
                     )
                 },
                 indent=2,

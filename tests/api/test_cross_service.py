@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -146,6 +148,8 @@ def test_checkout_without_evidence_keeps_not_found(demo):
     "claim",
     [
         "Orders calls Payments.",
+        "Payments is calling Orders without calling SaveChanges.",
+        "Products is calling SaveChanges.Payments.",
         "Orders → Payments",
         "Orders wywołuje Payments.",
         "Payments is called by Orders.",
@@ -314,3 +318,33 @@ def test_only_the_uncovered_step_is_retried_with_original_constraints(demo, init
     else:
         assert answer.status == "answered"
         assert {s.service for s in answer.sources} == set(SERVICES)
+
+
+@pytest.mark.parametrize(
+    ("command", "step", "question"),
+    [
+        (
+            "UpdateMobilePhoneCommand",
+            "If information is unchanged, return the existing phone without writing history "
+            "or calling SaveChanges.",
+            "How does UpdateMobilePhoneCommand handle unchanged information?",
+        ),
+        (
+            "DeleteMobilePhoneCommand",
+            "If phone is already inactive, return it without writing history "
+            "or calling SaveChanges.",
+            "How does DeleteMobilePhoneCommand handle an already inactive phone?",
+        ),
+    ],
+)
+def test_product_no_op_steps_remain_local_evidence(demo, command, step, question):
+    corpus = corpus_for(demo, ["products"])
+    flow = corpus.documents[0]
+    flow.title = command
+    flow.content = command + "\n" + json.dumps({"steps": [{"label": step}]}, indent=2)
+    service = KnowledgeService(corpus, LocalRetriever(corpus), EvidencePlanner())
+    answer = service.query(Query(service="products", snapshot_id="demo-v1", question=question))
+    assert answer.status == "answered"
+    assert step in answer.sections[0].content
+    assert answer.sections[0].source_ids == [flow.source.id]
+    assert not answer.dependency_edges

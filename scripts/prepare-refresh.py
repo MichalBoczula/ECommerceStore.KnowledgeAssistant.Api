@@ -9,6 +9,7 @@ from pathlib import Path
 
 from knowledge_assistant.infrastructure.configuration.settings import Settings
 from knowledge_assistant.infrastructure.delivery.refresh import (
+    build_refresh_suite,
     enforce_budget,
     handoff,
     prepare_plan,
@@ -36,7 +37,7 @@ def main():
     prepare.add_argument("--selection", type=Path, required=True)
     prepare.add_argument("--publication", type=Path, required=True)
     prepare.add_argument("--source", type=Path, required=True)
-    prepare.add_argument("--suite", type=Path, default=Path("evaluation/products-v1.json"))
+    prepare.add_argument("--suite", type=Path)
     prepare.add_argument("--output", type=Path, required=True)
     budget = sub.add_parser("budget")
     budget.add_argument("--index-plan", type=Path, required=True)
@@ -54,7 +55,7 @@ def main():
         command.add_argument("--index-report", type=Path, required=True)
         command.add_argument("--retrieval-report", type=Path, required=True)
         command.add_argument("--model-report", type=Path, required=True)
-        command.add_argument("--suite", type=Path, default=Path("evaluation/products-v1.json"))
+        command.add_argument("--suite", type=Path, default=Path("artifacts/refresh/suite.json"))
         if name == "handoff":
             command.add_argument("--image", type=Path, required=True)
             command.add_argument("--output", type=Path, required=True)
@@ -71,6 +72,9 @@ def main():
                 }
             )
         elif args.command == "prepare":
+            if args.suite is None:
+                args.suite = Path("artifacts/refresh/suite.json")
+                write_report(args.suite, build_refresh_suite(Path("evaluation")))
             result = prepare_plan(
                 read(args.selection),
                 read(args.publication),

@@ -213,3 +213,22 @@ def test_legacy_answer_and_evaluation_use_only_reachable_original_definitions(de
     assert checks_for(case, answer, docs, demo.corpus)["original_contracts"]
     contract.reference_schemas.clear()
     assert not checks_for(case, answer, docs, demo.corpus)["original_contracts"]
+
+
+def test_direct_operation_evaluation_records_evidence_without_search(demo):
+    reviewed = suite()
+    case = reviewed.cases[1]
+    case.question = "POST /mobile-phones"
+    reviewed.cases = [case]
+
+    class NoSearch:
+        mode = "local_keyword"
+
+        def search(self, *args):
+            pytest.fail("Exact endpoint should bypass search")
+
+    report = evaluate_suite(reviewed, demo.corpus, NoSearch(), EvidencePlanner())
+    assert report["cases"][0]["checks"]["citations"]
+    assert report["cases"][0]["checks"]["original_contracts"]
+    assert report["cases"][0]["retrievedSourcePaths"]
+    assert report["byService"]["products"] == dict(total=1, passed=1, failures={})

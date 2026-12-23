@@ -112,18 +112,12 @@ jobs:
             --dependencies knowledge/dependencies.json \
             --output artifacts/active-corpus.json \
             --report artifacts/refresh/ingestion-report.json
-      - name: Require reviewed offline Products evaluation before indexing
+      - name: Evaluate all four services offline before indexing
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          uv run knowledge evaluate --suite evaluation/products-v1.json \
+          uv run knowledge evaluate --suite artifacts/refresh/suite.json \
             --corpus artifacts/active-corpus.json --ingestion-report artifacts/refresh/ingestion-report.json \
-            --report artifacts/refresh/local-evaluation.json
-      - name: Verify Allure business examples for every service before indexing
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          uv run knowledge evaluate --suite evaluation/allure-v1.json \
-            --corpus artifacts/active-corpus.json --ingestion-report artifacts/refresh/ingestion-report.json \
-            --report artifacts/refresh/allure-local-evaluation.json
+            --report artifacts/refresh/local-evaluation.json --summary artifacts/refresh/local.md
       - name: Plan and bound embedding work
         if: steps.cache.outputs.cache-hit != 'true'
         env:
@@ -144,28 +138,26 @@ jobs:
           uv run knowledge index --corpus artifacts/active-corpus.json \
             --ingestion-report artifacts/refresh/ingestion-report.json --cache "$RUNNER_TEMP/embeddings" \
             --report artifacts/refresh/index-report.json
-      - name: Evaluate actual hybrid retrieval using the query key
+      - name: Evaluate hybrid retrieval and Allure across all four services
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           KA_SEARCH_KEY: ${{ secrets.KA_SEARCH_QUERY_KEY }}
           KA_OPENAI_KEY: ${{ secrets.KA_OPENAI_KEY }}
         run: |
-          uv run knowledge evaluate --suite evaluation/products-v1.json \
+          uv run knowledge evaluate --suite artifacts/refresh/suite.json \
             --corpus artifacts/active-corpus.json --ingestion-report artifacts/refresh/ingestion-report.json \
-            --retrieval-mode azure --generation-mode evidence --report artifacts/refresh/retrieval-evaluation.json
-          uv run knowledge evaluate --suite evaluation/allure-v1.json \
-            --corpus artifacts/active-corpus.json --ingestion-report artifacts/refresh/ingestion-report.json \
-            --retrieval-mode azure --generation-mode evidence --report artifacts/refresh/allure-retrieval-evaluation.json
-      - name: Verify the first useful model answer and JSON example
+            --retrieval-mode azure --generation-mode evidence --report artifacts/refresh/retrieval-evaluation.json --summary artifacts/refresh/retrieval.md
+      - name: Verify one Azure model answer per service
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           KA_SEARCH_KEY: ${{ secrets.KA_SEARCH_QUERY_KEY }}
           KA_OPENAI_KEY: ${{ secrets.KA_OPENAI_KEY }}
         run: |
-          uv run knowledge evaluate --suite evaluation/products-v1.json \
+          uv run knowledge evaluate --suite artifacts/refresh/suite.json \
             --corpus artifacts/active-corpus.json --ingestion-report artifacts/refresh/ingestion-report.json \
-            --retrieval-mode azure --generation-mode azure --case-id products-01 \
-            --report artifacts/refresh/model-evaluation.json
+            --retrieval-mode azure --generation-mode azure \
+            --case-id products-01 --case-id users-01 --case-id invoices-01 --case-id payments-01 \
+            --report artifacts/refresh/model-evaluation.json --summary artifacts/refresh/model.md
       - name: Measure hybrid retrieval on held-out English FAQ wording
         if: steps.cache.outputs.cache-hit != 'true'
         env:
@@ -240,6 +232,16 @@ jobs:
           path: artifacts/refresh-completed/release.json
           if-no-files-found: error
           retention-days: 30
+      - name: Summarize completed evaluations even on failure
+        if: always()
+        run: |
+          for stage in local retrieval model; do
+            file="artifacts/refresh/$stage.md"
+            if [[ -f "$file" ]]; then
+              echo "## $stage" >> "$GITHUB_STEP_SUMMARY"
+              cat "$file" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

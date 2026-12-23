@@ -9,6 +9,8 @@ from knowledge_assistant.infrastructure.delivery.refresh import (
     API_REPOSITORY,
     DOCS_IMAGE,
     DOCS_REPOSITORY,
+    MODEL_CASES,
+    build_refresh_suite,
     enforce_budget,
     handoff,
     prepare_plan,
@@ -119,7 +121,10 @@ def release(tmp_path, demo, cloud):
     suite = tmp_path / "suite.json"
     original = json.loads(Path("evaluation/demo-smoke.json").read_text())
     original["isDemo"] = False
-    original["cases"][0]["id"] = "products-01"
+    for case, (service, identity) in zip(original["cases"], MODEL_CASES.items(), strict=True):
+        case.update(id=identity, service=service)
+        if service != "products":
+            original["sourcePins"].append({**original["sourcePins"][0], "service": service})
     suite.write_text(json.dumps(original))
     plan = prepare_plan(selected, published, source, suite, settings, "https://docs.example.test")
     corpus = demo.corpus.model_copy(deep=True)
@@ -172,9 +177,19 @@ def release(tmp_path, demo, cloud):
     model = dict(
         **base,
         answerMode="model",
-        total=1,
-        passed=1,
-        cases=[dict(id="products-01", passed=True, failures=[], checks={"examples": True})],
+        total=4,
+        passed=4,
+        cases=[
+            dict(
+                id=value,
+                service=key,
+                answerMode="model",
+                passed=True,
+                failures=[],
+                checks={"examples": True},
+            )
+            for key, value in MODEL_CASES.items()
+        ],
     )
     return (
         dict(
@@ -296,6 +311,8 @@ def test_matching_receipts_produce_only_the_target_terraform_images(release):
         "failed",
         "case",
         "duplicate",
+        "model_bypass",
+        "missing_service",
         "checks",
     ],
 )
@@ -323,9 +340,65 @@ def test_mismatched_or_failed_reports_cannot_authorize_publication(release, chan
         inputs["model"]["failed"] = 1
     elif change == "case":
         inputs["model"]["cases"][0]["id"] = "unrelated"
+    elif change == "model_bypass":
+        inputs["model"]["cases"][2]["answerMode"] = "evidence"
+    elif change == "missing_service":
+        inputs["model"]["cases"].pop()
     elif change == "duplicate":
         inputs["retrieval"]["cases"][1] = inputs["retrieval"]["cases"][0]
     elif change == "checks":
         inputs["model"]["cases"][0]["checks"]["examples"] = False
     with pytest.raises(ValueError):
         verify_release(**inputs)
+
+
+def test_refresh_covers_every_service_with_contracts_allure_abstention_and_generation():
+    from knowledge_assistant.application.evaluation.models import EvaluationSuite
+    from knowledge_assistant.application.services.evidence_catalog import exact_route
+
+    suite = EvaluationSuite.model_validate(build_refresh_suite(Path("evaluation")))
+    assert len(suite.cases) == 48
+    for service, identity in MODEL_CASES.items():
+        cases = [c for c in suite.cases if c.service == service]
+        assert len(cases) >= 7
+        assert sum(bool(c.expect.allure_case_ids) for c in cases) >= 2
+        assert any(c.expect.statuses == ["not_found"] for c in cases)
+        model = next(c for c in cases if c.id == identity)
+        assert not exact_route(model.question)
+        assert model.expect.contracts and model.expect.required_source_paths
+
+
+def test_service_contracts_are_retrievable_without_an_exact_route_shortcut(demo):
+    from knowledge_assistant.application.evaluation.models import EvaluationSuite
+    from knowledge_assistant.application.evaluation.runner import evaluate_suite
+    from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
+    from knowledge_assistant.infrastructure.retrieval.local_retriever import LocalRetriever
+
+    suite = EvaluationSuite.model_validate(build_refresh_suite(Path("evaluation")))
+    suite.cases = [
+        c for c in suite.cases if c.service != "products" and not c.expect.allure_case_ids
+    ]
+    suite.source_pins = [p for p in suite.source_pins if p.service != "products"]
+    seed = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    corpus = demo.corpus.model_copy(update={"is_demo": False, "documents": []})
+    for case in suite.cases:
+        if not case.expect.contracts:
+            continue
+        pin = next(p for p in suite.source_pins if p.service == case.service)
+        contract = case.expect.contracts[0]
+        doc = seed.model_copy(deep=True)
+        doc.id = doc.source.id = case.id
+        doc.source.service = case.service
+        doc.source.path = case.expect.required_source_paths[0]
+        doc.source.commit_sha = pin.commit_sha
+        doc.source.bundle_sha256 = pin.bundle_sha256
+        doc.title = doc.content = doc.operation_id = contract.operation_id
+        doc.payload.update(operationId=doc.operation_id, method=contract.method, path=contract.path)
+        corpus.documents.append(doc)
+
+    class Generated(EvidencePlanner):
+        mode = "model"
+
+    report = evaluate_suite(suite, corpus, LocalRetriever(corpus), Generated())
+    assert report["total"] == report["passed"] == 15, report["byService"]
+    assert all(r["answerMode"] == "model" for r in report["cases"] if r["id"].endswith("-01"))
