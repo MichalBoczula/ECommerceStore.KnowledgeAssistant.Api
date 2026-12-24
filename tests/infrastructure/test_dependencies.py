@@ -221,3 +221,25 @@ def test_checkout_with_pinned_catalog_keeps_actual_directions_and_pact_citations
     assert len(answer.dependency_edges) == 5
     assert all(set(edge.source_ids) <= set(summary.source_ids) for edge in answer.dependency_edges)
     assert any(s.title.startswith("Pact") and s.id in summary.source_ids for s in answer.sources)
+
+
+def test_judge_requires_verified_caller_direction():
+    from knowledge_assistant.application.contracts import Query
+    from knowledge_assistant.application.evaluation.judge import evidence_packet
+    from knowledge_assistant.application.services.dependency_answers import answer_dependencies
+    from knowledge_assistant.domain.dependency_graph import DependencyGraph
+    from knowledge_assistant.domain.errors import EvidenceVerificationError
+
+    corpus = snapshot()
+    attach_dependencies(corpus, CATALOG)
+    graph = DependencyGraph(corpus)
+    query = Query(
+        question="Does invoices call products?", service="all", snapshot_id=corpus.snapshot_id
+    )
+    answer = answer_dependencies(query, graph, False)
+    packet = evidence_packet(query, answer, corpus, graph)
+    assert packet["verifiedBindings"][0]["caller"] == "invoices"
+    assert packet["verifiedBindings"][0]["provider"] == "products"
+    answer.dependency_edges[0].caller = "products"
+    with pytest.raises(EvidenceVerificationError):
+        evidence_packet(query, answer, corpus, graph)
