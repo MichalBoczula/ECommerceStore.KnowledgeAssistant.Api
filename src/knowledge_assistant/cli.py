@@ -83,8 +83,39 @@ def main() -> None:
     )
     faq_evaluation.add_argument("--retrieval-mode", choices=["local", "azure"], default="local")
     faq_evaluation.add_argument("--allow-demo", action="store_true")
+    judge = commands.add_parser(
+        "judge", parents=[shared], help="Grade semantic cases with Azure OpenAI"
+    )
+    judge.add_argument("--judge-deployment", required=True)
+    judge.add_argument("--max-cases", type=int, default=5)
+    judge.add_argument(
+        "--generation-mode", choices=["evidence", "azure", "foundry"], default="evidence"
+    )
+    judge.add_argument("--report", type=Path, default=Path("artifacts/evaluation/judge.json"))
     commands.add_parser("export-contract")
     args = parser.parse_args()
+    if args.command == "judge":
+        from .domain.errors import EvidenceVerificationError
+        from .infrastructure.evaluation.judge import run_judge
+
+        try:
+            report = run_judge(args)
+        except (
+            ValueError,
+            OSError,
+            TypeError,
+            KeyError,
+            AzureError,
+            OpenAIError,
+            EvidenceVerificationError,
+        ):
+            parser.exit(
+                2, "Check judge settings, verified corpus, suite, case IDs and --max-cases.\n"
+            )
+        print(json.dumps(report["summary"], indent=2))
+        if report["summary"]["outcomes"].get("pass", 0) != report["summary"]["total"]:
+            parser.exit(1)
+        return
     if args.command == "benchmark":
         from .application.errors import DependencyUnavailableError
         from .domain.errors import EvidenceVerificationError

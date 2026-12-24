@@ -3,7 +3,7 @@
 `knowledge evaluate` runs reviewed questions through the same `KnowledgeService`,
 retriever, planner and assembler used by the API. Application assertions have no
 HTTP/provider dependencies; the command composes adapters and publishes reports.
-There is no model judge, new database, dependency or HTTP contract.
+The optional `knowledge judge` command runs separately from these checks and the API.
 
 ## Two datasets
 
@@ -313,3 +313,56 @@ request body”, “Pokaż reguły walidacji” and “Show me the response”.
 Verify operation continuity, linked rules, snapshot and source identities.
 Check ambiguous choices and a snapshot change separately. Do not count
 a previous answer as evidence.
+
+## Semantic answer review (KA-32)
+
+Run `knowledge judge` explicitly. It generates fresh answers through the local
+KnowledgeService using the selected adapters. It does not call the deployed Web/API.
+Standard CI and `knowledge evaluate` never invoke a live judge.
+
+Use the same verified corpus, Search settings and Foundry agent as the target environment.
+Set `KA_OPENAI_ENDPOINT` and use the existing Azure credential or `KA_OPENAI_KEY`.
+Choose an Azure OpenAI deployment supporting Responses structured outputs for review,
+preferably independent from the answering model. A saved Foundry agent name is not
+a judge deployment. Example in PowerShell with a deployment name in `$env:KA_JUDGE_DEPLOYMENT`:
+
+```powershell
+uv run knowledge judge `
+  --suite evaluation/semantic-660.json `
+  --corpus artifacts/active-corpus.json `
+  --ingestion-report artifacts/ingestion-report.json `
+  --retrieval-mode azure --generation-mode foundry `
+  --judge-deployment "$env:KA_JUDGE_DEPLOYMENT" `
+  --case-id PROD-FAQ-01-english --case-id MULTI-01-polish `
+  --report artifacts/evaluation/pilot.json
+```
+
+Select exact topic-variant IDs. Omitting both case filters selects the whole suite.
+The command rejects more than five selected cases before constructing clients unless
+you increase `--max-cases`. For a full run omit the filters, set `--max-cases 660`
+and choose a new report path. The suite contains 120 variants per service plus 180
+cross-service queries under `all`. Expected services are report metadata only.
+
+Even local retrieval and evidence generation (the defaults) incur Azure judge charges.
+Allow for generation costs plus at most one judge request per case, capped at 128000
+UTF-8 input data bytes and 1500 output tokens. Review sends the question, answer
+sections, limitations, verified bindings and cited documents to Azure with storage
+disabled. Use an approved snapshot. Oversized evidence is skipped intact.
+
+### Reading a report
+
+Rubric `ka-32-v1` measures relevance, groundedness, completeness and citation support
+on a 0 (poor), 1 (partial), 2 (good) scale. A pass requires four good grades.
+Review rows have issue codes and one-based section numbers where applicable.
+Compare expected and cited services separately. A documented gap can be appropriate.
+The judge only sees cited evidence, so it cannot establish retrieval recall or
+prove the absence of a fact elsewhere. Keep original source checks and manually
+sample both passes and flagged answers before using scores for release decisions.
+
+The summary and per-service means use graded rows only. Always compare graded counts
+and outcomes alongside means. Empty answers including abstentions, invalid citations,
+oversized inputs, query errors, judge errors and invalid verdicts remain ungraded.
+Judge token totals reflect returned usage only. Timings separate answer and judge calls.
+Reports omit raw prompts, responses and provider errors. Reports are written atomically
+after the run. Exit 0 means all passed, 1 means at least one review or ungraded case,
+and 2 indicates setup failure.
