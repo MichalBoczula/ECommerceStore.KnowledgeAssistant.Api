@@ -250,3 +250,33 @@ problem trace ID. The site records exception type, filename, function and line.
 After rollout, replay the MULTI variants on the same snapshot. Track partial,
 answered, not found, HTTP errors and client timeouts separately. Compare the
 services cited and limitations in each answer before counting it as recovered.
+
+## KA-26 cross-service latency
+
+The KA-24 baseline contains 180 MULTI variants. Among the 164 HTTP 200
+responses, P50 was 22.81 s and nearest-rank P95 was 45.47 s. Keep the 14
+verification failures, one internal error and one client timeout visible
+alongside those percentiles. Use the same snapshot, questions, concurrency
+and client timeout after deployment. Compare paired outcomes, cited services,
+answer completeness and timing. A timeout converted to an empty or degraded
+answer is not a quality improvement.
+
+The model window spans 45 seconds from routing in a cross-service request.
+Each answer call receives the remaining time as its SDK timeout and disables
+automatic transport retries. The single correction for invalid Foundry output
+and optional example completion require at least eight seconds remaining.
+Search, network phases and cleanup may extend total elapsed time beyond this
+window. Rate limiting or slow responses may produce more partial answers.
+Single-service requests keep their existing SDK policy.
+
+Find `knowledge_branch_timing` by answer request ID. Each service lists elapsed
+milliseconds for its search, targeted retry and answer calls in execution
+order. Parallel service durations overlap. Do not sum them as wall time.
+
+Local comparison against KA-25 used fixed delays of 40 ms per search and
+120 ms per plan, one warm-up and seven measured runs. Median elapsed time
+for the two-service investigation with an invoice retry went from 367 to
+209 ms. Three services each needing a replacement plan went from 567 to
+325 ms. Status and ordered source IDs matched in both fixtures. These
+synthetic measurements isolate scheduling effects. CI checks concurrency
+with barriers so it does not depend on runner speed.

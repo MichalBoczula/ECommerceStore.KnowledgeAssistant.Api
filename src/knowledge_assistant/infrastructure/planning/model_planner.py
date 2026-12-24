@@ -138,13 +138,17 @@ class ModelPlanner:
             len(instructions.encode()),
         )
         refs = EvidenceReferences(context.body) if foundry else None
-        plan = self._select(context, instructions, refs)
+        plan = self._select(context, instructions, refs, mapping.model_deadline)
         if intent(question).contract and tokens(question) & {"example", "examples", "sample"}:
-            self._complete_request_example(plan, context, documents)
+            self._complete_request_example(plan, context, documents, mapping.model_deadline)
         return plan
 
     def _select(
-        self, context: EvidenceContext, instructions: str, refs: EvidenceReferences | None
+        self,
+        context: EvidenceContext,
+        instructions: str,
+        refs: EvidenceReferences | None,
+        deadline: float | None,
     ) -> AnswerPlan:
         # Retry only a completed Foundry response with a malformed plan or bad labels.
         # Neither the rejected output nor a broader set of documents enters the retry.
@@ -153,12 +157,13 @@ class ModelPlanner:
                 instructions=instructions,
                 body=refs.body if refs else context.body,
                 text_format=AnswerPlan,
+                deadline=deadline,
             )
             try:
                 parsed = self._parse_output(result, AnswerPlan)
                 return context.check(refs.restore(parsed) if refs else parsed)
             except (ModelSelectionError, ModelFormatError) as exc:
-                if not refs or attempt:
+                if not refs or attempt or (deadline is not None and deadline - monotonic() < 8):
                     raise
                 logger.warning("Retrying Foundry selection reason=%s", type(exc).__name__)
                 instructions += (
@@ -167,7 +172,21 @@ class ModelPlanner:
                 )
         raise AssertionError("unreachable")
 
-    def _respond(self, *, instructions: str, body: dict, text_format: type[BaseModel]):
+    def _respond(
+        self,
+        *,
+        instructions: str,
+        body: dict,
+        text_format: type[BaseModel],
+        deadline: float | None = None,
+    ):
+        client = self.client
+        if deadline is not None:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise DependencyUnavailableError()
+            # Avoid stacking automatic transport retries on the explicit selection retry.
+            client = client.with_options(max_retries=0, timeout=remaining)
         content = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
         options = {
             "max_output_tokens": self.settings.max_output_tokens,
@@ -177,7 +196,6 @@ class ModelPlanner:
             # The saved agent's endpoint rejects per-request text.format overrides.
             # It requires an explicit type on each input message.
             schema = json.dumps(text_format.model_json_schema(), separators=(",", ":"))
-            client = self.client
             if text_format is Interpretation:
                 client = self.client.with_options(max_retries=0, timeout=8.0)
                 options["max_output_tokens"] = min(512, self.settings.max_output_tokens)
@@ -198,7 +216,7 @@ class ModelPlanner:
                 tool_choice="none",
                 **options,
             )
-        return self.client.responses.parse(
+        return client.responses.parse(
             model=self.settings.chat_deployment,
             instructions=instructions,
             input=content,
@@ -247,8 +265,14 @@ class ModelPlanner:
         )
 
     def _complete_request_example(
-        self, plan: AnswerPlan, context: EvidenceContext, documents: list[Document]
+        self,
+        plan: AnswerPlan,
+        context: EvidenceContext,
+        documents: list[Document],
+        deadline: float | None,
     ) -> None:
+        if deadline is not None and deadline - monotonic() < 8:
+            return
         contracts = [section for section in plan.sections if section.type == "api_contract"]
         if (
             plan.status == "not_found"
@@ -274,9 +298,10 @@ class ModelPlanner:
                     for field in ("method", "path", "requestSchema", "referenceSchemas")
                 },
                 text_format=RequestExample,
+                deadline=deadline,
             )
             example = self._parse_output(result, RequestExample)
-        except (OpenAIError, AzureError, ValueError):
+        except (DependencyUnavailableError, OpenAIError, AzureError, ValueError):
             logger.warning("Request example generation failed")
             return
         if resolve_example(document.payload, example.example_json)[2] is True:

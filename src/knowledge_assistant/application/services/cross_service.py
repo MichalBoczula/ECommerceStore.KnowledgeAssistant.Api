@@ -57,39 +57,44 @@ def search_all(
                 return None
             return branches[name].attempt("answer", answer_one, tasks[name], budget.documents[name])
 
-        results = dict(zip(selected, pool.map(plan, selected), strict=True))
+        can_retry = budget.input_bytes < MAX_INPUT_BYTES
 
-        # A planner can reject apparently relevant hits. Retry only that scope.
-        # Successful answers keep their documents, citations and allocation.
-        gaps = [
-            name
-            for name, answer in results.items()
-            if answer is not None
-            and answer.status == "not_found"
-            and budget.documents[name]
-            and name not in budget.omitted
-            and name in required
-        ]
+        def initial_plan(name):
+            answer = plan(name)
+            if (
+                can_retry
+                and answer is not None
+                and answer.status == "not_found"
+                and budget.documents[name]
+                and name not in budget.omitted
+                and name in required
+            ):
+                # Overlap a targeted retrieval with other services' first answers.
+                return answer, branches[name].attempt("retry", searches[name].retry)
+            return answer, None
+
+        # Allocate in routing order, without waiting on unrelated later scopes.
+        first = {name: pool.submit(initial_plan, name) for name in selected}
+        results = {}
+        replacements = {}
         spare = MAX_INPUT_BYTES - budget.input_bytes
-        if gaps and spare > 0:
-            fresh = pool.map(
-                lambda name: branches[name].attempt("retry", searches[name].retry), gaps
+        for name, future in first.items():
+            answer, docs = future.result()
+            results[name] = None if branches[name].error else answer
+            if not docs:
+                continue
+            replacement = select_evidence(
+                tasks, {name: docs}, {name}, len(budget.documents[name]), byte_limit=spare
             )
-            for name, docs in zip(gaps, fresh, strict=True):
-                if branches[name].error:
-                    results[name] = None
-                if not docs:
-                    continue
-                replacement = select_evidence(
-                    tasks, {name: docs}, {name}, len(budget.documents[name]), byte_limit=spare
-                )
-                if name in replacement.omitted:
-                    budget.omitted[name] = replacement.omitted[name]
-                if not replacement.documents[name]:
-                    continue
-                spare -= replacement.input_bytes
-                budget.documents[name] = replacement.documents[name]
-                results[name] = plan(name)
+            if name in replacement.omitted:
+                budget.omitted[name] = replacement.omitted[name]
+            if not replacement.documents[name]:
+                continue
+            spare -= replacement.input_bytes
+            budget.documents[name] = replacement.documents[name]
+            replacements[name] = pool.submit(plan, name)
+        for name, future in replacements.items():
+            results[name] = future.result()
     return compose(
         query, subquestions, required, results, budget, retrieval_mode, is_demo, graph, branches
     )
@@ -126,6 +131,7 @@ def compose(
             limitations.append(
                 f"{label}: the shared evidence budget excluded {count} retrieved {noun}."
             )
+        branches[name].log_timings(request_id)
         answer = results[name]
         if answer is None:
             partial = True

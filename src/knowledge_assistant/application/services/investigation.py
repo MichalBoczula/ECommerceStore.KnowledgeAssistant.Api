@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -88,15 +89,14 @@ def investigate(
         hits = dict(state["hits"])
         events = list(state["events"])
         left = state["remaining_tools"]
-        for name, reason in state["gaps"].items():
-            if name not in searches or name in unavailable:
-                continue
-            # Reserve one planning call for every scope with usable evidence.
-            reserve = sum(bool(docs) for docs in hits.values())
-            if left <= reserve + int(not hits.get(name)):
-                if not hits.get(name):
-                    blocked.add(name)
-                continue
+        pending = [
+            (name, reason)
+            for name, reason in state["gaps"].items()
+            if name in searches and name not in unavailable
+        ]
+
+        def fetch(item):
+            name, reason = item
             search = searches[name]
             before = search.attempts
             docs = (
@@ -104,21 +104,43 @@ def investigate(
                 if before
                 else branches[name].attempt("search", search.initial, auto_retry=False)
             )
-            if branches[name].error:
-                unavailable.add(name)
-                docs = []
-            left -= search.attempts - before
-            # New targeted evidence gets priority when the shared budget is tight.
-            hits[name] = docs + hits.get(name, [])
-            events.append(
-                dict(
-                    step="retry" if before else "retrieve",
-                    service=name,
-                    reason=reason,
-                    evidence_ids=[d.id for d in docs],
-                    remaining_tools=left,
+            return name, reason, before, docs
+
+        # Reserve a search and any new planning slot before scheduling a wave.
+        # Recompute after empty results release their reserved planning slots.
+        while pending:
+            free = left - sum(bool(docs) for docs in hits.values())
+            batch = []
+            for item in pending:
+                cost = 1 + int(not hits.get(item[0]))
+                if cost > free:
+                    break
+                batch.append(item)
+                free -= cost
+            if not batch:
+                name, _ = pending.pop(0)
+                if not hits.get(name):
+                    blocked.add(name)
+                continue
+            pending = pending[len(batch) :]
+            with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+                wave = list(pool.map(fetch, batch))
+            for name, reason, before, docs in wave:
+                if branches[name].error:
+                    unavailable.add(name)
+                    docs = []
+                left -= searches[name].attempts - before
+                # New targeted evidence gets priority when the shared budget is tight.
+                hits[name] = docs + hits.get(name, [])
+                events.append(
+                    dict(
+                        step="retry" if before else "retrieve",
+                        service=name,
+                        reason=reason,
+                        evidence_ids=[d.id for d in docs],
+                        remaining_tools=left,
+                    )
                 )
-            )
         return {
             "hits": hits,
             "events": events,
@@ -188,6 +210,7 @@ def investigate(
     results = {}
     left = state["remaining_tools"]
     gaps = dict(state["gaps"])
+    jobs = {}
     for name in searches:
         if name in unavailable:
             results[name] = None
@@ -198,7 +221,15 @@ def investigate(
             docs = []
         if docs:
             left -= 1
-        result = branches[name].attempt("answer", answer_one, tasks[name], docs)
+        jobs[name] = (docs, left)
+
+    def plan(name):
+        return branches[name].attempt("answer", answer_one, tasks[name], jobs[name][0])
+
+    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+        planned = list(pool.map(plan, jobs))
+    for name, result in zip(jobs, planned, strict=True):
+        docs, remaining = jobs[name]
         if result is None:
             gaps[name] = "unavailable"
             results[name] = None
@@ -210,7 +241,7 @@ def investigate(
         ):
             gaps[name] = gap
         state["events"].append(
-            dict(step="answer", service=name, source_ids=sorted(cited), remaining_tools=left)
+            dict(step="answer", service=name, source_ids=sorted(cited), remaining_tools=remaining)
         )
 
     answer = compose(

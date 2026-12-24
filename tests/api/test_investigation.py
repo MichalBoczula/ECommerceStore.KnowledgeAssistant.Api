@@ -71,7 +71,8 @@ def trace(caplog):
 def test_selective_invoice_retry(service, caplog):
     answer = service.query(query())
     calls = service.retriever.calls
-    assert [q.service for q in calls] == ["payments", "invoices", "invoices"]
+    assert {q.service for q in calls[:2]} == {"payments", "invoices"}
+    assert len(calls) == 3 and calls[-1].service == "invoices"
     assert all(QUESTION in q.question and q.snapshot_id == "demo-v1" for q in calls)
     assert "invoice eligibility" in calls[-1].question
     log = trace(caplog)
@@ -198,3 +199,32 @@ def test_investigation_discards_unverified_payment_answer(service, caplog):
     assert {s.service for s in answer.sources} == {"invoices"}
     assert trace(caplog)["gaps"]["payments"] == "unavailable"
     assert any("unverified" in note for note in answer.limitations)
+
+
+def test_parallel_investigation_keeps_order_and_tool_reservations(service, caplog):
+    from threading import Barrier
+
+    retrieval = Barrier(2, timeout=3)
+    planning = Barrier(2, timeout=3)
+    original = service.retriever.search
+
+    def search(body, limit):
+        if "invoice eligibility" not in body.question:
+            retrieval.wait()
+        return original(body, limit)
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            planning.wait()
+            return super().plan(question, documents)
+
+    service.retriever.search = search
+    api = KnowledgeService(service.corpus, service.retriever, Planner())
+    answer = api.query(query())
+    log = trace(caplog)
+    assert log["remaining_tools"] == 5
+    assert [e["service"] for e in log["events"] if e["step"] == "answer"] == [
+        "payments",
+        "invoices",
+    ]
+    assert {"src-failure", "src-rule"} <= {s.id for s in answer.sources}
