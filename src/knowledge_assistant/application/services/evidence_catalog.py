@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from knowledge_assistant.domain.api_operations import operation_actions
 from knowledge_assistant.domain.models import Document
 from knowledge_assistant.domain.semantic import dictionary
+from knowledge_assistant.domain.semantic.operations import Key
 from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 
 from ..contracts import Rule
@@ -86,16 +87,13 @@ def _resource_terms(terms: set[str]) -> set[str]:
     }
 
 
-def _action_contracts(question: str, candidates: list[Document]) -> list[Document]:
-    match = ACTION_QUESTION.fullmatch(question)
-    if not match:
-        return []
-    command = match["command"]
-    verb, _, target = command.partition(" ")
-    actions, phrase = dictionary.action_prefix(command)
+def operation_key(question: str) -> Key | None:
+    match = ACTION_QUESTION.fullmatch(" ".join(question.split()))
+    if not match or tokens(question) & MODEL_QUESTION_TERMS:
+        return None
+    actions, phrase = dictionary.action_prefix(match["command"])
     if len(actions) != 1:
-        return _matching_operations(verb.casefold(), target, candidates)
-
+        return None
     action = next(iter(actions)).name
     phrase = re.sub(r"^(?:an?|the) ", "", phrase, flags=re.I)
     if action == "create":
@@ -103,8 +101,16 @@ def _action_contracts(question: str, candidates: list[Document]) -> list[Documen
     # Only expand whole entities. Preserve qualifiers like "by order ID" in
     # the existing operation matcher when the phrase is more specific.
     entities = dictionary.lookup("entity", phrase)
-    if len(entities) == 1:
-        entity = next(iter(entities))
+    return (action, next(iter(entities))) if len(entities) == 1 else None
+
+
+def _action_contracts(question: str, candidates: list[Document]) -> list[Document]:
+    match = ACTION_QUESTION.fullmatch(question)
+    if not match:
+        return []
+    verb, _, target = match["command"].partition(" ")
+    if key := operation_key(question):
+        action, entity = key
         scoped = [doc for doc in candidates if doc.source.service == entity.service]
         if scoped:
             name = entity.name.replace("_", " ")

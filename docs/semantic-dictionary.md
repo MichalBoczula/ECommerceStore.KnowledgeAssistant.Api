@@ -71,3 +71,46 @@ English text. All 180 cross-service cases check the complete set of explicitly
 named services. Single-service labels correspond to the user's chosen scope.
 This suite does not measure source recall, generation quality or Foundry errors.
 Use the separate DEV browser benchmark for those measurements.
+
+## KA-19 • Automatic OpenAPI mapping
+
+The API builds one in-memory operation map per KnowledgeService on first use.
+Refresh Knowledge also builds the map after ingestion and writes
+`operation-mapping.json` into the refresh diagnostics artifact on cache misses.
+Inspect the snapshot, service, source ID, method, path and operation ID for each
+row. Group ambiguous rows by service, action and entity. Review unmapped rows
+against the OpenAPI names and vocabulary before adding aliases.
+
+The mapper prefers the operation ID, then the static path and responsibility.
+It splits camel case and treats “by” and “for” suffixes as qualifiers.
+It uses method constraints and simple English plural heuristics for collections.
+A POST without a recognized action stays unmapped. The report describes
+heuristic candidates, not a guarantee of correct interpretation.
+
+Only a complete action and entity with one matching contract can take the
+local evidence shortcut. A scoped service must own the entity. An explicit
+route, a chosen source and conversation follow-ups keep their existing paths.
+Ambiguous and missing matches continue through the existing query pipeline.
+A map lookup uses a hash table. Context expansion and evidence verification
+can still scan the corpus. No new Azure Search fields or embeddings are needed.
+
+## Planned follow-ups
+
+- **KA-20 — Structured Query Plan.** Carry scope, candidate source IDs, intent,
+  requested sections and ambiguity through retrieval and answer planning.
+- **KA-21 — Answer Mapping and Dynamic Prompt Builder.** Keep versioned templates
+  in the Python API for semantic interpretation, operation explanation, business
+  flow, validation analysis, cross-service analysis, troubleshooting and test
+  coverage. Build the prompt from the plan, selected profile and relevant pinned
+  evidence. Include only required sections and record the template version.
+  Test profile selection, token budgets, citations and missing evidence for
+  single-service and cross-service questions in Polish and English.
+- **KA-22 — Semantic Fallback.** Use the existing Foundry integration for at
+  most one bounded interpretation call when deterministic routing is inconclusive.
+  Supply the question and a shortlist of snapshot-scoped service and operation
+  candidates. Validate structured intent, selected source IDs, answer profile
+  and clarification against the plan and allowlists. Reject invented IDs and
+  out-of-scope selections. Clarify or keep the existing fallback on timeout,
+  invalid output or insufficient evidence. Test ambiguous and multi-service
+  cases, latency, cost and zero interpreter calls for deterministic matches.
+  Keep the full dictionary and regression dataset out of the prompt.

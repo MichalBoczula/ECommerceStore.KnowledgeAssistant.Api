@@ -4,6 +4,7 @@ from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.normalization import normalize_question
+from knowledge_assistant.domain.semantic.operations import OperationMap
 
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import DependencyUnavailableError, ResourceNotFoundError, SnapshotNotActiveError
@@ -16,7 +17,7 @@ from .context_expansion import expand_context
 from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies, dependency_question
-from .evidence_catalog import exact_route, lookup_contracts, requests_endpoint_matrix
+from .evidence_catalog import exact_route, lookup_contracts, operation_key, requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
 from .query_planning import (
     SearchTask,
@@ -41,6 +42,10 @@ class KnowledgeService:
         self.retriever = retriever
         self.planner = planner
         self.max_candidates = max_candidates
+
+    @cached_property
+    def operations(self) -> OperationMap:
+        return OperationMap(self.corpus)
 
     @cached_property
     def graph(self) -> DependencyGraph:
@@ -120,6 +125,11 @@ class KnowledgeService:
             return self._exact(
                 SearchTask(body, match.source.service if match else body.service), match
             )
+        if not follow and not body.operation_source_id and (key := operation_key(body.question)):
+            candidates = self.operations.candidates(key, body.service)
+            if len(candidates) == 1:
+                match = candidates[0]
+                return self._exact(SearchTask(body, match.source.service, operation=match), match)
         if body.service == "all":
             choice = (
                 None

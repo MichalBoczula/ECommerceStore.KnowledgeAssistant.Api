@@ -112,6 +112,7 @@ jobs:
             --dependencies knowledge/dependencies.json \
             --output artifacts/active-corpus.json \
             --report artifacts/refresh/ingestion-report.json
+          uv run python scripts/report-operation-mapping.py artifacts/active-corpus.json artifacts/refresh/operation-mapping.json
       - name: Evaluate all four services offline before indexing
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
