@@ -226,3 +226,27 @@ All three abstained on the unsupported dependency. The execution check uses
 the observed passed status and Allure path. The demo has no verified link
 from the execution to a specific BDD example. The other checks agreed on
 the validation rules and the create contract.
+
+## KA-25 cross-service replay
+
+KA-24 recorded 14 HTTP 503 responses with `answer_verification_failed`
+and one HTTP 500 with `internal_error` (MULTI-20 English). A second call
+to the same deployed API for that English question returned HTTP 200
+partial in 98.7 seconds. The original exception remains unidentified.
+
+Run `uv run pytest -q tests/api/test_cross_service.py tests/api/test_investigation.py`.
+The regression cases reuse the question texts with injected service failures.
+They exercise containment and citation integrity independently of provider
+availability. They cannot establish which exception occurred on DEV.
+
+For both retrieval paths, a failed branch may yield HTTP 200 partial only
+when another required service provides verified sections and sources.
+Inspect the limitations and check that omitted services contribute no claims
+or citations. Shared verification failures still abort the response.
+For partial answers, find `knowledge_branch_failed` by request ID and check
+service, stage and site. For HTTP 500, find `knowledge_unexpected` by the
+problem trace ID. The site records exception type, filename, function and line.
+
+After rollout, replay the MULTI variants on the same snapshot. Track partial,
+answered, not found, HTTP errors and client timeouts separately. Compare the
+services cited and limitations in each answer before counting it as recovered.

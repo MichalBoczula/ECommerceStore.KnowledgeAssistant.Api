@@ -13,8 +13,9 @@ from ..errors import DependencyUnavailableError
 from .checkout_summary import summarize_checkout
 from .evidence_budget import Selection, select_evidence
 from .evidence_projection import MAX_INPUT_BYTES
-from .query_planning import SERVICE_NAMES, SearchTask
+from .query_planning import SERVICE_NAMES, SearchTask, polish_question
 from .retrieval_routing import Retrieve, ScopedSearch
+from .service_branch import ServiceBranch
 from .structured_query import QueryPlan
 
 
@@ -41,11 +42,10 @@ def search_all(
         name: ScopedSearch(task, retrieve, name in required) for name, task in tasks.items()
     }
 
+    branches = {name: ServiceBranch(name) for name in selected}
+
     def search(name: str) -> list[Document] | None:
-        try:
-            return searches[name].initial()
-        except DependencyUnavailableError:
-            return None
+        return branches[name].attempt("search", searches[name].initial)
 
     with ThreadPoolExecutor(max_workers=len(SERVICE_NAMES)) as pool:
         hits = dict(zip(selected, pool.map(search, selected), strict=True))
@@ -55,10 +55,7 @@ def search_all(
         def plan(name: str) -> Answer | None:
             if hits[name] is None:
                 return None
-            try:
-                return answer_one(tasks[name], budget.documents[name])
-            except DependencyUnavailableError:
-                return None
+            return branches[name].attempt("answer", answer_one, tasks[name], budget.documents[name])
 
         results = dict(zip(selected, pool.map(plan, selected), strict=True))
 
@@ -75,8 +72,12 @@ def search_all(
         ]
         spare = MAX_INPUT_BYTES - budget.input_bytes
         if gaps and spare > 0:
-            fresh = pool.map(lambda name: searches[name].retry(), gaps)
+            fresh = pool.map(
+                lambda name: branches[name].attempt("retry", searches[name].retry), gaps
+            )
             for name, docs in zip(gaps, fresh, strict=True):
+                if branches[name].error:
+                    results[name] = None
                 if not docs:
                     continue
                 replacement = select_evidence(
@@ -89,7 +90,9 @@ def search_all(
                 spare -= replacement.input_bytes
                 budget.documents[name] = replacement.documents[name]
                 results[name] = plan(name)
-    return compose(query, subquestions, required, results, budget, retrieval_mode, is_demo, graph)
+    return compose(
+        query, subquestions, required, results, budget, retrieval_mode, is_demo, graph, branches
+    )
 
 
 def compose(
@@ -101,7 +104,9 @@ def compose(
     retrieval_mode: str,
     is_demo: bool,
     graph: DependencyGraph | None,
+    branches: dict[str, ServiceBranch],
 ) -> Answer:
+    request_id = str(uuid4())
     limitations = []
     sections = []
     sources = {}
@@ -123,10 +128,10 @@ def compose(
             )
         answer = results[name]
         if answer is None:
-            if not any(results.values()):
-                raise DependencyUnavailableError()
             partial = True
-            limitations.append(f"{label} could not be queried.")
+            limitations.append(
+                branches[name].limitation(request_id, label, polish_question(query.question))
+            )
             continue
         if answer.status == "not_found":
             if name in required and name not in budget.omitted:
@@ -141,12 +146,21 @@ def compose(
         model_used |= answer.answer_mode == "model"
         partial |= answer.status == "partial"
         limitations.extend(f"{label}: {item}" for item in answer.limitations)
+    failures = [b.error for b in branches.values() if b.error is not None]
+    if failures and not any(
+        name in required and answer and answer.sections and answer.sources
+        for name, answer in results.items()
+    ):
+        # An empty or incidental sibling cannot turn a failed request into HTTP 200.
+        raise next(
+            (e for e in failures if not isinstance(e, DependencyUnavailableError)), failures[0]
+        )
     if sections and graph is None:
         limitations.append(
             "Grouping by service does not establish dependencies or execution order."
         )
     answer = Answer(
-        request_id=str(uuid4()),
+        request_id=request_id,
         snapshot_id=query.snapshot_id,
         service="all",
         subquestions=subquestions,
@@ -159,5 +173,10 @@ def compose(
         limitations=limitations,
     )
     if sections and graph is not None:
-        return summarize_checkout(query, answer, budget.documents, graph)
+        verified = {
+            name: budget.documents.get(name, [])
+            for name, result in results.items()
+            if result and result.sections and result.sources
+        }
+        return summarize_checkout(query, answer, verified, graph)
     return answer

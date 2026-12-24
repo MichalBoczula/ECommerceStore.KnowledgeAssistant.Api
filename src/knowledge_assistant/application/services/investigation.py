@@ -12,11 +12,11 @@ from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.models import Document
 
 from ..contracts import Answer, Query, ServiceQuestion
-from ..errors import DependencyUnavailableError
 from .cross_service import compose
 from .evidence_budget import select_evidence
 from .query_planning import SearchTask, mentions_failure, polish_question
 from .retrieval_routing import MAX_ATTEMPTS, Retrieve, ScopedSearch, missing_evidence
+from .service_branch import ServiceBranch
 
 logger = logging.getLogger(__name__)
 MAX_TOOLS = 10
@@ -80,6 +80,7 @@ def investigate(
     searches = {
         name: ScopedSearch(task, retrieve) for name, task in tasks.items() if name in available
     }
+    branches = {name: ServiceBranch(name) for name in searches}
     unavailable = set()
     blocked = set()
 
@@ -98,9 +99,12 @@ def investigate(
                 continue
             search = searches[name]
             before = search.attempts
-            try:
-                docs = search.retry(reason) if before else search.initial(auto_retry=False)
-            except DependencyUnavailableError:
+            docs = (
+                branches[name].attempt("retry", search.retry, reason)
+                if before
+                else branches[name].attempt("search", search.initial, auto_retry=False)
+            )
+            if branches[name].error:
                 unavailable.add(name)
                 docs = []
             left -= search.attempts - before
@@ -194,10 +198,8 @@ def investigate(
             docs = []
         if docs:
             left -= 1
-        try:
-            # Empty inputs use KA-12's local not_found path without calling a planner.
-            result = answer_one(tasks[name], docs)
-        except DependencyUnavailableError:
+        result = branches[name].attempt("answer", answer_one, tasks[name], docs)
+        if result is None:
             gaps[name] = "unavailable"
             results[name] = None
             continue
@@ -211,7 +213,9 @@ def investigate(
             dict(step="answer", service=name, source_ids=sorted(cited), remaining_tools=left)
         )
 
-    answer = compose(query, state["questions"], set(tasks), results, budget, mode, demo, graph)
+    answer = compose(
+        query, state["questions"], set(tasks), results, budget, mode, demo, graph, branches
+    )
     pl = polish_question(query.question)
     if "invoices" in gaps:
         answer.limitations.append(

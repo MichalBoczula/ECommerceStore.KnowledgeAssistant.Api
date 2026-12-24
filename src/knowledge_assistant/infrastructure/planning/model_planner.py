@@ -215,7 +215,7 @@ class ModelPlanner:
                 reason if reason in ("max_output_tokens", "content_filter") else "unclassified",
             )
             raise ModelCompletionError("Model response did not complete")
-        if status != "completed" or not isinstance(result.output, list):
+        if status != "completed" or not isinstance(getattr(result, "output", None), list):
             logger.warning("Model response was not completed or its output was missing")
             raise ModelCompletionError("Model response did not complete")
         messages = [
@@ -234,11 +234,11 @@ class ModelPlanner:
             raise ModelCompletionError("Model did not return a valid structured answer")
         if self.settings.generation_mode == "foundry":
             try:
-                return text_format.model_validate_json(result.output_text)
+                return text_format.model_validate_json(getattr(result, "output_text", None))
             except ValidationError:
                 raise ModelFormatError("Invalid structured response") from None
 
-        if result.output_parsed is None:
+        if getattr(result, "output_parsed", None) is None:
             logger.warning("Model response had no parsed answer")
             raise ModelCompletionError("Model did not return a valid structured answer")
         parsed = result.output_parsed
