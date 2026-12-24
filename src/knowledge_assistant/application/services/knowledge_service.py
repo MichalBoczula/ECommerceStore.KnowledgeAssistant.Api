@@ -22,6 +22,7 @@ from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
 from .query_planning import SearchTask, choose_operation
 from .retrieval_routing import ScopedSearch, trace
+from .semantic_fallback import Interpreter, resolve_semantics
 from .structured_query import build_query_plan
 
 
@@ -88,12 +89,36 @@ class KnowledgeService:
     def _query(self, body: Query, follow: FollowUp | None) -> Answer:
         def retrieve(query: Query) -> list[Document]:
             docs = self._retrieve(query)
-            return follow.select(docs) if follow else docs
+            if follow:
+                return follow.select(docs)
+            if hints:
+                pinned = [d for d in hints if d.source.service == query.service]
+                linked = []
+                if len(pinned) == 1 and {"response", "validation"}.intersection(mapping.sections):
+                    hint = SearchTask(
+                        body, query.service, operation=pinned[0], sections=mapping.sections
+                    )
+                    linked = expand_context([], self.corpus, hint.retrieval(), self._limit(query))
+                return list({d.id: d for d in [*pinned, *linked, *docs]}.values())[
+                    : self._limit(query)
+                ]
+            return docs
 
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
             return self._answer(task, docs, follow, mapping)
 
         routing = build_query_plan(body, self.corpus, self.operations, follow)
+        mapping = map_answer(body.question, routing)
+        hints = ()
+        if (
+            not follow
+            and isinstance(self.planner, Interpreter)
+            and self.planner.interpreter_enabled
+        ):
+            resolution = resolve_semantics(
+                routing, mapping, self.operations, self.corpus.documents, self.planner
+            )
+            routing, mapping, hints = resolution.plan, resolution.mapping, resolution.hints
         if routing.route in ("exact", "operation", "clarify"):
             matches = list(routing.candidates)
             choice = choose_operation(body, matches, self.retriever.mode, self.corpus.is_demo)
@@ -108,7 +133,6 @@ class KnowledgeService:
                 sections=routing.sections,
             )
             return self._exact(task, match)
-        mapping = map_answer(body.question, routing)
         if routing.route == "dependencies":
             trace("dependency_graph", body.service)
             return answer_dependencies(body, self.graph, self.corpus.is_demo)

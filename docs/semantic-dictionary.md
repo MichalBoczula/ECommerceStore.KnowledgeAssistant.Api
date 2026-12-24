@@ -140,7 +140,7 @@ The API packages `infrastructure/planning/prompts_v1.yaml` with the wheel.
 The prompt builder combines trusted blocks and allowed section names. User
 input and documents remain in the data message. Both model transports use
 the same profiles. Foundry receives extra reference-label guidance.
-The semantic-interpreter block is reserved for KA-22.
+The semantic-interpreter block is used separately during routing.
 
 The initial template has a separate 4,096 UTF-8 byte limit. The provider schema,
 retry guidance and 64,000-byte evidence budget are separate. These are byte
@@ -149,14 +149,33 @@ Look for `knowledge_prompt` in the API logs for the template version,
 profile, cross-service flag and instruction size. For a new prompt revision,
 add a versioned YAML file, update VERSION and run the profile and adapter tests.
 
-## Planned follow-ups
+## KA-22 • Semantic fallback
 
-- **KA-22 — Semantic Fallback.** Use the existing Foundry integration for at
-  most one bounded interpretation call when deterministic routing is inconclusive.
-  Supply the question and a shortlist of snapshot-scoped service and operation
-  candidates. Validate structured intent, selected source IDs, answer profile
-  and clarification against the plan and allowlists. Reject invented IDs and
-  out-of-scope selections. Clarify or keep the existing fallback on timeout,
-  invalid output or insufficient evidence. Test ambiguous and multi-service
-  cases, latency, cost and zero interpreter calls for deterministic matches.
-  Keep the full dictionary and regression dataset out of the prompt.
+In Foundry mode the API can ask the existing agent to interpret an unresolved
+question before retrieval. The deterministic paths still handle exact routes,
+known commands, existing clarification options, follow-ups, dependency graphs
+and planned checkout investigations. Evidence and direct Azure model modes
+do not run this interpreter.
+
+The API matches dictionary entities and lexical overlap against active OpenAPI
+operations. It balances the shortlist across services and sends only the
+question, requested topics and up to eight labeled operation summaries. No
+candidate means ordinary retrieval. The question cap is 800 characters and the
+serialized data message cap is 4,096 UTF-8 bytes. The SDK timeout is eight
+seconds, with zero SDK retries and at most 512 output tokens for this call.
+Normal answer calls have their own budgets.
+
+The interpreter can select, clarify or abstain. Validate the returned enum
+values, profile, explicit sections, labels and required services locally.
+Selected labels resolve to pinned contracts. They guide scoped retrieval
+alongside the original question. The normal answer verifier still checks
+citations. In all-services mode a clarification presents the candidate list.
+The next request validates the selected source against the reconstructed list
+without another interpretation. Scoped clarification, refusal, invalid output,
+timeout and abstention preserve the earlier retrieval path.
+
+Use knowledge_interpreter logs for the provider decision, elapsed milliseconds
+and token usage when returned by the provider. knowledge_interpretation records
+accepted selections. Estimate added generation cost from the deployment rates
+and observed token counts. Validate live latency and answer quality separately
+from offline tests, which use simulated Foundry responses.
