@@ -11,6 +11,8 @@ common: >-
   unused document and example fields null. Never guess an ambiguous operation.
   Never infer another service's behavior, direction of calls, retries or ordering.
   Distinguish expected BDD scenarios from observed Allure runs in separate sections.
+  faqMatch is a relevance hint only. Check the facts and cite the matching original
+  source when using them. Cite the contract for HTTP details and policies for rules.
   Only executionStatus describes an observed run.
 profiles:
   operation-explanation: >-

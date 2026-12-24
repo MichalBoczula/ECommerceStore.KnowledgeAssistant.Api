@@ -9,10 +9,11 @@ from knowledge_assistant.application.services.evidence_catalog import (
 )
 from knowledge_assistant.domain.faq import (
     exact_faq_examples,
-    faq_aliases,
+    matches_faq,
     operation_example,
     question_key,
 )
+from knowledge_assistant.domain.faq_relevance import preferred_source
 from knowledge_assistant.domain.models import Corpus, Document
 
 
@@ -25,11 +26,7 @@ def expand_context(
         if doc.source.service == query.service and doc.source.snapshot_id == query.snapshot_id
     ]
     question = question_key(query.question)
-    matched_faq = [
-        doc
-        for doc in scoped
-        if any(question_key(alias) == question for alias in faq_aliases(doc).values())
-    ]
+    matched_faq = [doc for doc in scoped if matches_faq(doc, question)]
     contracts = lookup_contracts(query.question, scoped)
     validation_requested = intent(query.question).validation
     references = [example for doc in matched_faq for example in exact_faq_examples(doc, question)]
@@ -86,22 +83,21 @@ def expand_context(
         )[:limit]
     if not hits and not matched_faq:
         return []
-    seeds = list({doc.id: doc for doc in [*matched_faq, *hits]}.values())[: max(1, limit // 2)]
-    operations = {op for doc in seeds for op in doc.payload.get("operationIds", [])}
-    operations.update(d.operation_id for d in seeds if d.operation_id)
-    related_ids = {identity for d in seeds for identity in d.payload.get("relatedDocumentIds", [])}
-    related_ids.update(
-        identity for doc in matched_faq for identity in doc.payload.get("executionDocumentIds", [])
-    )
-    candidates = [
-        d
-        for d in scoped
-        if (
-            d.id in related_ids
-            or operations & set(d.payload.get("operationIds", []))
-            or d.operation_id in operations
-        )
-    ]
+    anchors = matched_faq or preferred_source(question, scoped, hits)
+    seeds = list({doc.id: doc for doc in [*anchors, *hits]}.values())[: max(1, limit // 2)]
+    # Keep the originating retrieval rank when several operations compete for space.
+    operation_rank: dict[str, int] = {}
+    related_rank: dict[str, int] = {}
+    for rank, seed in enumerate(seeds):
+        if seed.operation_id:
+            operation_rank.setdefault(seed.operation_id, rank)
+        for op in seed.payload.get("operationIds", []):
+            operation_rank.setdefault(op, rank)
+        for identity in seed.payload.get("relatedDocumentIds", []):
+            related_rank.setdefault(identity, rank)
+        if seed in matched_faq:
+            for identity in seed.payload.get("executionDocumentIds", []):
+                related_rank.setdefault(identity, rank)
     priority = {
         "api_contract": 0,
         "validation": 1,
@@ -110,7 +106,19 @@ def expand_context(
         "scenario": 4,
         "execution": 5,
     }
-    candidates.sort(key=lambda d: (priority[d.kind], d.id))
+    if validation_requested:
+        priority.update(validation=0, api_contract=1)
+    ranked = []
+    hit_rank = {doc.id: index for index, doc in enumerate(hits)}
+    for doc in scoped:
+        rank = min(related_rank.get(doc.id, limit), operation_rank.get(doc.operation_id, limit))
+        for op in doc.payload.get("operationIds", []):
+            rank = min(rank, operation_rank.get(op, limit))
+        if rank < limit:
+            ranked.append(
+                ((priority[doc.kind], rank, hit_rank.get(doc.id, len(hits)), doc.id), doc)
+            )
+    candidates = [doc for _, doc in sorted(ranked, key=lambda pair: pair[0])]
     result, seen = [], set()
     for doc in [*matched_faq, *examples, *seeds, *candidates, *hits]:
         if doc.id not in seen:

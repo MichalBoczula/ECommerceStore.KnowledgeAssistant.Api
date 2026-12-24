@@ -27,3 +27,7 @@ def operation_example(document: Document) -> list[dict]:
             if example["coverage"] == "direct" and example["executionDocumentId"]:
                 return [{**example, "coverage": "related"}]
     return []
+
+
+def matches_faq(document: Document, key: str) -> bool:
+    return any(question_key(alias) == key for alias in faq_aliases(document).values())
