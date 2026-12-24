@@ -32,3 +32,24 @@ def test_equivalent_creation_questions_return_same_documented_contract(demo):
             assert contracts[0]["sourceIds"] == [
                 d.source.id for d in demo.corpus.documents if d.kind == "api_contract"
             ]
+
+
+def test_snapshot_mapping_resolves_all_services_scope_without_remote_search(demo):
+    class NoSearch:
+        mode = "azure_hybrid"
+
+        def search(self, *args):
+            raise AssertionError("Unexpected remote search")
+
+    with TestClient(create_app(corpus=demo.corpus, retriever=NoSearch())) as client:
+        for question in ("Jak moge dodac nowy telefon?", "How can i add new handset?"):
+            response = client.post(
+                "/api/v1/query",
+                json={"question": question, "service": "all", "snapshotId": "demo-v1"},
+            )
+            assert response.status_code == 200
+            answer = response.json()
+            assert answer["answerMode"] == "evidence"
+            assert answer["conversation"]["topic"] == question
+            assert answer["sections"][0]["operationId"] == "createMobilePhone"
+            assert {s["service"] for s in answer["sources"]} == {"products"}

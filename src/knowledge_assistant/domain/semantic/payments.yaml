@@ -2,7 +2,7 @@ payment:
   en: [payment, payments]
   pl: [płatność, płatności]
 checkout_session:
-  en: [stripe checkout, checkout session, stripe session]
+  en: [stripe checkout, checkout session, stripe session, order checkout]
   pl: [sesja stripe, sesję stripe, sesji stripe, sesja płatności]
 webhook:
   en: [webhook, stripe webhook, checkout notification]
