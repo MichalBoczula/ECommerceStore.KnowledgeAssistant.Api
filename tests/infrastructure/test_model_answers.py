@@ -403,3 +403,25 @@ def test_compact_response_metadata_preserves_original_refs_and_bounds(demo):
     assert (
         row["contentLimited"] and len(row["responseSummary"]["404"]["description"].encode()) <= 320
     )
+
+
+def test_incremental_context_budget_matches_full_utf8_serialization(demo, monkeypatch):
+    from knowledge_assistant.infrastructure.planning import evidence_context as context
+
+    seed = next(d for d in demo.corpus.documents if d.kind == "flow")
+    docs = []
+    for i in range(3):
+        doc = seed.model_copy(deep=True)
+        doc.id = doc.source.id = f"źródło-{i}"
+        doc.content = '📱 "cena"\n' * (80 if i == 1 else 1)
+        docs.append(doc)
+    q = "Porównaj telefony"
+    exact = len(encoded(build_context(q, docs[:2]).body))
+    monkeypatch.setattr(context, "MAX_INPUT_BYTES", exact)
+    at = build_context(q, docs)
+    assert list(at.document_sources) == [docs[0].id, docs[1].id]
+    assert len(encoded(at.body)) == exact and at.dropped_documents
+    monkeypatch.setattr(context, "MAX_INPUT_BYTES", exact - 1)
+    below = build_context(q, docs)
+    assert list(below.document_sources) == [docs[0].id, docs[2].id]
+    assert len(encoded(below.body)) < exact and below.dropped_documents

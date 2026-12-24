@@ -16,7 +16,7 @@ from knowledge_assistant.domain.semantic.operations import OperationMap
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import DependencyUnavailableError, SnapshotNotActiveError
 from ..planning import AnswerPlan
-from ..ports import AnswerPlanner, KnowledgeRetriever, ProfiledPlanner
+from ..ports import AnswerPlanner, KnowledgeRetriever, ProfiledPlanner, QuerySearchFactory, Search
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
 from .answer_mapping import AnswerMapping, map_answer
@@ -98,8 +98,14 @@ class KnowledgeService:
             return remember(body, answer, follow, self.corpus.documents)
 
     def _query(self, body: Query, follow: FollowUp | None) -> Answer:
+        search_fn = (
+            self.retriever.query_search()
+            if body.service == "all" and isinstance(self.retriever, QuerySearchFactory)
+            else self.retriever.search
+        )
+
         def retrieve(query: Query) -> list[Document]:
-            docs = self._retrieve(query)
+            docs = self._retrieve(query, search_fn)
             if follow:
                 return follow.select(docs)
             if hints:
@@ -239,9 +245,9 @@ class KnowledgeService:
     def _limit(self, body: Query) -> int:
         return 50 if requests_endpoint_matrix(body.question) else self.max_candidates
 
-    def _retrieve(self, body: Query) -> list[Document]:
+    def _retrieve(self, body: Query, search: Search | None = None) -> list[Document]:
         with measure("retrieval", body.service) as metric:
-            documents = self.retriever.search(body, self._limit(body))
+            documents = (search or self.retriever.search)(body, self._limit(body))
             metric.count = len(documents)
         if any(
             d.source.snapshot_id != body.snapshot_id

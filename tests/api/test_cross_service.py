@@ -541,3 +541,38 @@ def test_profile_tracks_scopes_and_distinguishes_followup(demo, caplog):
         assert {e["service"] for e in stages if e["stage"] == "planning"} == set(SERVICES)
         assert p["model_calls"] == p["searches"] == p["provider_ms"] == 0
         assert p["route"] == "cross_service"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Compare Products and Users", {"products", "users"}),
+        ("Porównaj Products i Users", {"products", "users"}),
+        ("Compare Users and Orders for this mobile phone", {"invoices", "users", "products"}),
+        ("Compare Products and Users across all services", {*SERVICES, "users"}),
+        ("Porównaj Products i Users we wszystkich serwisach", {*SERVICES, "users"}),
+        ("Compare Products and Users end-to-end", {*SERVICES, "users"}),
+        ("Explain Products", {*SERVICES, "users"}),
+        ("Explain checkout", set(SERVICES)),
+    ],
+)
+def test_query_scope_limits_search_and_model_calls(demo, text, expected):
+    corpus = corpus_for(demo, (*SERVICES, "users"))
+    searches = []
+    plans = []
+
+    class Search:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            searches.append(body.service)
+            return [d for d in corpus.documents if d.source.service == body.service]
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            plans.append(documents[0].source.service)
+            return super().plan("checkout", documents)
+
+    answer = KnowledgeService(corpus, Search(), Planner()).query(query(text))
+    assert sorted(searches) == sorted(plans) == sorted(expected)
+    assert {s.service for s in answer.sources} == expected

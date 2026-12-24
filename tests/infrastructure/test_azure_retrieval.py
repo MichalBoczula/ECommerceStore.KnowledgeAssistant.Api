@@ -424,3 +424,44 @@ def test_query_timeline_includes_lazy_pages_and_correlates_http_errors(
     assert all(e["ms"] == 45 and e["ok"] is not fail for e in reads)
     assert summary["searches"] == len(reads)
     assert summary["provider_ms"] == summary["total_ms"] == 45 * len(reads)
+
+
+def test_shared_inputs_are_local_to_a_request_and_never_share_hits(demo, cloud, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import Mock
+
+    retriever, _ = prepared(demo, cloud, tmp_path)
+    cloud.search.get_document = Mock(wraps=cloud.search.get_document)
+    cloud.search.queries.clear()
+    cloud.embeddings.inputs.clear()
+    q = QUERY.model_copy(update={"question": "Compare Products and Users"})
+    users = q.model_copy(update={"service": "users"})
+    search = retriever.query_search()
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda item: search(item, 12), [q, users, q, users]))
+    assert results[0] and results[0] == results[2] and results[1] == results[3] == []
+    assert len(cloud.search.queries) == 4
+    assert cloud.search.get_document.call_count == 1 and cloud.embeddings.inputs == [q.question]
+    retry = q.model_copy(update={"question": "new constraint"})
+    search(retry, 12)
+    assert cloud.embeddings.inputs == [q.question, retry.question]
+    retriever.query_search()(q, 12)
+    assert cloud.search.get_document.call_count == 2
+    assert cloud.embeddings.inputs == [q.question, retry.question, q.question]
+    with pytest.raises(EvidenceVerificationError):
+        search(q.model_copy(update={"snapshot_id": "stale"}), 12)
+
+
+def test_failed_shared_embedding_can_be_recomputed(demo, cloud, tmp_path, monkeypatch):
+    retriever, _ = prepared(demo, cloud, tmp_path)
+    search = retriever.query_search()
+    original = cloud.embeddings.embed
+
+    def fail(texts):
+        raise AzureError("offline")
+
+    monkeypatch.setattr(cloud.embeddings, "embed", fail)
+    with pytest.raises(DependencyUnavailableError):
+        search(QUERY, 12)
+    monkeypatch.setattr(cloud.embeddings, "embed", original)
+    assert search(QUERY, 12)

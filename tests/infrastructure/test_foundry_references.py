@@ -178,3 +178,68 @@ def test_foundry_retry_shares_model_deadline(demo, monkeypatch, elapsed, expecte
     with pytest.raises(DependencyUnavailableError):
         planner.plan_with_profile("Explain checkout", docs, mapping)
     assert timeouts == expected
+
+
+@pytest.mark.parametrize("compact", [True, False])
+def test_multi_foundry_accepts_both_shapes_and_rejects_foreign_labels(demo, compact):
+    from time import monotonic
+
+    from knowledge_assistant.application.services.answer_mapping import AnswerMapping, Profile
+    from knowledge_assistant.domain.errors import ModelSelectionError
+
+    label = "D1"
+    calls = []
+
+    def create(**kwargs):
+        schema = json.loads(kwargs["input"][0]["content"].splitlines()[-1])
+        assert schema["title"] == "CompactPlan"
+        calls.append(label)
+        section = dict(type="api_contract", documentId=label)
+        if not compact:
+            section.update(
+                title="Contract", text="", ruleIds=[], sourceIds=[], generatedExampleJson=None
+            )
+        return SimpleNamespace(
+            status="completed",
+            output=[],
+            output_text=json.dumps(dict(status="answered", sections=[section], limitations=[])),
+        )
+
+    client = SimpleNamespace(
+        responses=SimpleNamespace(create=create), with_options=lambda **_: client
+    )
+    model = ModelPlanner(
+        Settings(
+            generation_mode="foundry",
+            foundry_project_endpoint="https://foundry-dev.services.ai.azure.com/api/projects/store-dev",
+            foundry_agent_name="ecommerce-knowledge-assistant",
+        ),
+        client=client,
+    )
+    mapping = AnswerMapping(Profile.CROSS_SERVICE, (), True, model_deadline=monotonic() + 45)
+    doc = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    plan = model.plan_with_profile("Show contract", [doc], mapping)
+    assert plan.sections[0].source_ids == [doc.source.id]
+    assert plan.sections[0].document_id == doc.id
+    label = "D999"
+    with pytest.raises(ModelSelectionError):
+        model.plan_with_profile("Show contract", [doc], mapping)
+    assert calls == ["D1", "D999", "D999"]
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        dict(type="explanation", title="Title", text="Missing citation"),
+        dict(type="validation", documentId="D1"),
+        dict(type="scenario"),
+        dict(type="api_contract", documentId="D1", extra="unexpected"),
+    ],
+)
+def test_compact_plan_still_requires_evidence(section):
+    from pydantic import ValidationError
+
+    from knowledge_assistant.infrastructure.planning.references import CompactPlan
+
+    with pytest.raises(ValidationError):
+        CompactPlan.model_validate(dict(status="answered", sections=[section], limitations=[]))

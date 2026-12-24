@@ -1,5 +1,9 @@
 """Read-only hybrid retrieval, hydrated exclusively from the selected local corpus."""
 
+from collections.abc import Callable
+from concurrent.futures import Future
+from threading import Lock
+
 from azure.core.credentials import AzureKeyCredential
 from azure.core.exceptions import AzureError, ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
@@ -9,6 +13,7 @@ from openai import OpenAIError
 
 from knowledge_assistant.application.contracts import Query
 from knowledge_assistant.application.errors import DependencyUnavailableError
+from knowledge_assistant.application.ports import Search
 from knowledge_assistant.application.services.profiling import measure
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
@@ -27,6 +32,36 @@ from .index_plan import (
     manifest_key,
     scope,
 )
+
+
+class _QueryInputs:
+    """One retriever and one query only. Never share search hits or failed calls."""
+
+    def __init__(self):
+        self.guard = Lock()
+        self.inputs: dict[tuple, Future] = {}
+
+    def once[T](self, key: tuple, service: str, compute: Callable[[], T]) -> T:
+        # A failed leader releases waiters to use their original independent calls.
+        # Do not serialize a provider outage or replay one branch's exception.
+        with self.guard:
+            shared = self.inputs.get(key)
+            if shared is None:
+                leader = self.inputs[key] = Future()
+        if shared is not None:
+            with measure("shared_" + key[0], service):
+                ready, value = shared.result()
+            return value if ready else compute()
+
+        try:
+            result = compute()
+        except BaseException:
+            with self.guard:
+                del self.inputs[key]
+            leader.set_result((False, None))
+            raise
+        leader.set_result((True, result))
+        return result
 
 
 class AzureRetriever:
@@ -55,53 +90,44 @@ class AzureRetriever:
         )
         self.embeddings = embeddings or EmbeddingClient(settings)
 
-    def search(self, query: Query, limit: int = 12) -> list[Document]:
-        hits = self.raw_hits(query, limit)
+    def query_search(self) -> Search:
+        inputs = _QueryInputs()
+        return lambda query, limit: self.search(query, limit, shared=inputs)
+
+    def search(
+        self, query: Query, limit: int = 12, *, shared: _QueryInputs | None = None
+    ) -> list[Document]:
+        hits = self.raw_hits(query, limit, shared=shared)
         with measure("expansion", query.service):
             return expand_context(hits, self.corpus, query, limit)
 
-    def raw_hits(self, query: Query, limit: int) -> list[Document]:
+    def raw_hits(
+        self, query: Query, limit: int, *, shared: _QueryInputs | None = None
+    ) -> list[Document]:
         try:
-            return self._search(query, limit)
+            return self._search(query, limit, shared)
         except (AzureError, OpenAIError, InvalidEmbeddingError) as exc:
             raise DependencyUnavailableError() from exc
 
-    def _search(self, query: Query, limit: int) -> list[Document]:
+    def _search(self, query: Query, limit: int, shared: _QueryInputs | None) -> list[Document]:
         if query.snapshot_id != self.corpus.snapshot_id:
             raise EvidenceVerificationError("Query differs from the configured corpus")
         if not 1 <= limit <= 50:
             raise ValueError("Retrieval limit must be from 1 to 50")
         if not query.question.strip():
             return []
-        try:
-            with measure("manifest", query.service):
-                marker = self.client.get_document(manifest_key(self.corpus_sha, self.profile))
-        except ResourceNotFoundError:
-            raise DependencyUnavailableError(
-                "Selected corpus has no completed index upload"
-            ) from None
-        if (
-            marker.get("kind") != MANIFEST_KIND
-            or marker.get("corpusHash") != self.corpus_sha
-            or marker.get("embeddingProfile") != self.profile
-            or marker.get("snapshotId") != query.snapshot_id
-            or marker.get("sourceDocumentCount") != len(self.documents)
-            or not isinstance(marker.get("chunkCount"), int)
-            or marker["chunkCount"] < 1
-        ):
-            raise EvidenceVerificationError(
-                "Index completion marker differs from the selected corpus"
+        if shared is None:
+            self._check_manifest(query)
+            vector = self._vector(query)
+        else:
+            shared.once(
+                ("manifest", query.snapshot_id), query.service, lambda: self._check_manifest(query)
             )
-        inputs = (
-            [query.question]
-            if len(query.question.encode()) <= INPUT_BYTES
-            else list(chunk_text("", query.question))
-        )
-        with measure("embedding", query.service) as metric:
-            metric.count = len(inputs)
-            vectors = self.embeddings.embed(inputs)
-        vector = [sum(values) / len(vectors) for values in zip(*vectors, strict=True)]
-        vector = validate_vector(vector, self.settings.embedding_dimensions)
+            vector = shared.once(
+                ("embedding", query.snapshot_id, query.question),
+                query.service,
+                lambda: self._vector(query),
+            )
         filtered = (
             scope(self.corpus_sha, self.profile)
             + f" and service eq {literal(query.service)}"
@@ -150,6 +176,39 @@ class AzureRetriever:
                     docs.append(doc)
             metric.count = len(docs)
         return docs
+
+    def _check_manifest(self, query: Query) -> None:
+        try:
+            with measure("manifest", query.service):
+                marker = self.client.get_document(manifest_key(self.corpus_sha, self.profile))
+        except ResourceNotFoundError:
+            raise DependencyUnavailableError(
+                "Selected corpus has no completed index upload"
+            ) from None
+        if (
+            marker.get("kind") != MANIFEST_KIND
+            or marker.get("corpusHash") != self.corpus_sha
+            or marker.get("embeddingProfile") != self.profile
+            or marker.get("snapshotId") != query.snapshot_id
+            or marker.get("sourceDocumentCount") != len(self.documents)
+            or not isinstance(marker.get("chunkCount"), int)
+            or marker["chunkCount"] < 1
+        ):
+            raise EvidenceVerificationError(
+                "Index completion marker differs from the selected corpus"
+            )
+
+    def _vector(self, query: Query) -> list[float]:
+        inputs = (
+            [query.question]
+            if len(query.question.encode()) <= INPUT_BYTES
+            else list(chunk_text("", query.question))
+        )
+        with measure("embedding", query.service) as metric:
+            metric.count = len(inputs)
+            vectors = self.embeddings.embed(inputs)
+        vector = [sum(values) / len(vectors) for values in zip(*vectors, strict=True)]
+        return validate_vector(vector, self.settings.embedding_dimensions)
 
     def close(self):
         self.client.close()

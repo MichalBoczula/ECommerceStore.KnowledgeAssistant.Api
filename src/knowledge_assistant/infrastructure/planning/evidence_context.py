@@ -108,15 +108,17 @@ def build_context(
         elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
             priority["flow"] = 0
     ordered = sorted(documents, key=lambda d: priority.get(d.kind, 2))
+    # The envelope includes the empty brackets. Only later entries need a comma.
+    used = len(encoded(body))
     for doc in ordered:
         entry = project(doc)
-        if (
-            len(encoded(entry)) > MAX_DOCUMENT_BYTES
-            or len(encoded({**body, "evidence": [*body["evidence"], entry]})) > MAX_INPUT_BYTES
-        ):
+        size = len(encoded(entry))
+        total = used + size + int(bool(body["evidence"]))
+        if size > MAX_DOCUMENT_BYTES or total > MAX_INPUT_BYTES:
             result.limited = True
             result.dropped_documents = True
             continue
+        used = total
         body["evidence"].append(entry)
         result.limited = result.limited or entry["contentLimited"]
         result.document_sources[doc.id] = doc.source.id
