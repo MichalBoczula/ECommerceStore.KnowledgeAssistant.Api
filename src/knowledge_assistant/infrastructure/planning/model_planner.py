@@ -26,7 +26,7 @@ from ..clients.openai_client import foundry_agent_client, openai_client
 from ..configuration.settings import Settings
 from .evidence_context import EvidenceContext, build_context
 from .prompt_builder import VERSION, build_prompt, interpreter_prompt
-from .references import EvidenceReferences
+from .references import CompactPlan, EvidenceReferences
 
 logger = logging.getLogger(__name__)
 
@@ -155,17 +155,26 @@ class ModelPlanner:
     ) -> AnswerPlan:
         # Retry only a completed Foundry response with a malformed plan or bad labels.
         # Neither the rejected output nor a broader set of documents enters the retry.
+        wire = CompactPlan if refs and deadline is not None else AnswerPlan
+        if wire is CompactPlan:
+            instructions += (
+                " Omit unused optional fields instead of writing empty placeholders. "
+                "For artifacts, send type and documentId plus applicable ruleIds or a requested "
+                "example. For explanations, send type, title, text and sourceIds."
+            )
         for attempt in range(2):
             result = self._respond(
                 instructions=instructions,
                 body=refs.body if refs else context.body,
-                text_format=AnswerPlan,
+                text_format=wire,
                 attempt=attempt + 1,
                 deadline=deadline,
             )
             try:
                 with measure("verification", attempt=attempt + 1):
-                    parsed = self._parse_output(result, AnswerPlan)
+                    parsed = self._parse_output(result, wire)
+                    if isinstance(parsed, CompactPlan):
+                        parsed = AnswerPlan.model_validate(parsed.model_dump())
                     return context.check(refs.restore(parsed) if refs else parsed)
             except (ModelSelectionError, ModelFormatError) as exc:
                 if not refs or attempt or (deadline is not None and deadline - monotonic() < 8):
@@ -200,6 +209,7 @@ class ModelPlanner:
             Interpretation: "interpreter",
             RequestExample: "example",
             AnswerPlan: "generation",
+            CompactPlan: "generation",
         }[text_format]
         with measure(stage, attempt=attempt, provider=self.settings.generation_mode) as metric:
             if deadline is not None:

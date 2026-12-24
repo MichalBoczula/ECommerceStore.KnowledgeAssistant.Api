@@ -1,9 +1,42 @@
 """Short, request-local labels for the saved agent. Never rewrite prose or payloads."""
 
 from copy import deepcopy
+from typing import Literal
 
-from knowledge_assistant.application.planning import AnswerPlan
+from pydantic import Field, model_validator
+
+from knowledge_assistant.application.planning import AnswerPlan, PlanSection
+from knowledge_assistant.domain.common.model import Model
 from knowledge_assistant.domain.errors import ModelSelectionError
+
+
+class CompactSection(PlanSection):
+    """Foundry can omit placeholders. Never default an evidence identifier."""
+
+    title: str = ""
+    text: str = ""
+    rule_ids: list[str] = Field(default_factory=list, max_length=100)
+    document_id: str | None = None
+    generated_example_json: str | None = None
+    source_ids: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def required_content(self):
+        if self.type == "explanation" and not (
+            self.title.strip() and self.text.strip() and self.source_ids
+        ):
+            raise ValueError("An explanation needs a title, text and citations")
+        if self.type != "explanation" and not self.document_id:
+            raise ValueError("An artifact needs its document label")
+        if self.type == "validation" and not self.rule_ids:
+            raise ValueError("Validation needs rule labels")
+        return self
+
+
+class CompactPlan(Model):
+    status: Literal["answered", "partial", "not_found"]
+    sections: list[CompactSection] = Field(max_length=12)
+    limitations: list[str]
 
 
 class EvidenceReferences:

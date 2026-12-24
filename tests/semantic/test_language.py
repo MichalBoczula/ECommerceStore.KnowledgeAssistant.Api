@@ -74,6 +74,7 @@ def test_normalized_question(row, variant, language_corpus):
     assert row["qualifiers"] and all(row["qualifiers"])
     assert any(term in normalized.casefold() for term in row["qualifiers"]), normalized
     assert services <= plan.required, (normalized, plan)
+    assert services <= set(plan.services), (normalized, plan)
     if scope != "all":
         assert plan.services == (scope,)
     else:

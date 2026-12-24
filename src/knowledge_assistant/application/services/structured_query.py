@@ -27,6 +27,15 @@ from .query_planning import (
 Route = Literal[
     "exact", "operation", "clarify", "dependencies", "investigate", "cross_service", "scoped"
 ]
+_BROAD = re.compile(
+    r"\b(?:all|every|other|remaining|any|each)\s+(?:(?:other|the|relevant)\s+)*"
+    r"(?:micro)?(?:services?|contexts?|domains?|systems?|projects?)\b"
+    r"|\b(?:end[ -]to[ -]end|whole (?:system|flow)|entire (?:system|flow)|system[ -]wide|e2e)\b"
+    r"|\b(?:wszystk|każd|kazd|pozostał|pozostal|inn)\w*\s+"
+    r"(?:mikro)?(?:usług|uslug|serwis|kontekst|projekt|system|domen)\w*"
+    r"|\b(?:cał|cal)\w*\s+(?:system|proces|przepływ|przeplyw)\w*",
+    re.I,
+)
 _CONTRACT = {"request", "response", "contract", "validation"}
 ANSWER_SECTIONS = _CONTRACT | {"flow", "dependencies", "errors", "scenarios", "executions"}
 
@@ -108,6 +117,14 @@ def build_query_plan(
         elif questions:
             required = {q.service for q in questions}
             selected = tuple(s for s in services if s in required)
+        elif (
+            route == "cross_service" and not follow and len(named) >= 2 and not _BROAD.search(text)
+        ):
+            # Undecomposed comparisons can otherwise invoke every service in the snapshot.
+            # Keep implicit entities too (e.g. a phone in a Users/Orders question).
+            relevant = named | {service for service, _ in entities}
+            if named <= available:
+                selected = tuple(s for s in services if s in relevant)
         return QueryPlan(
             query=query,
             route=route,

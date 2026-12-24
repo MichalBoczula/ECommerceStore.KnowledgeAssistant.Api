@@ -91,3 +91,47 @@ union isfuzzy=true ContainerAppConsoleLogs, ContainerAppConsoleLogs_CL
           items=toint(e.count), input_tokens=toint(e.input_tokens), output_tokens=toint(e.output_tokens)
 | order by start_ms asc
 ```
+
+## KA-30 comparison
+
+For an undecomposed cross-service question naming at least two available
+services, search those scopes and additional services indicated by recognized
+entities. Broad requests, follow-ups, checkout decomposition, investigations
+and graph routes retain their existing scope rules. Scope recognition is
+heuristic. Check for missing implicit services during live replay.
+
+Azure retrieval shares a successful manifest check and identical query
+vectors within a single multi-service request. A new question starts fresh.
+Focused text and retries with changed text get independent embeddings.
+Each search still filters and verifies its own documents. If shared work
+fails, waiting scopes can make independent calls. The shared_manifest and
+shared_embedding stages show time waiting for or reading a shared result.
+Neither is an additional provider call.
+
+Foundry can omit unused fields in a multi-service plan. The API expands
+defaults locally and checks the same document, source and rule labels.
+A four-section example (contract, scenario, one rule and one explanation)
+used 291 UTF-8 bytes versus 568 with empty fields. Actual output depends on
+the model. Compare generation output tokens, verification failures and
+correction attempts on DEV.
+
+### Offline observations
+
+Replayed the 180 MULTI wordings from semantic-660 against KA-29 and KA-30
+with one synthetic checkout flow per service, the Azure retrieval adapter
+on fake clients and a deterministic planner returning the local checkout
+flow. The counts include retrieval retries and exclude index preparation.
+
+| Operation | KA-29 | KA-30 |
+| --- | ---: | ---: |
+| Manifest read | 647 | 161 |
+| Embedding call | 647 | 314 |
+| Filtered search | 647 | 443 |
+| Local planner call | 585 | 381 |
+
+Statuses, expected-service source IDs and expected-service explanation
+sections matched across the fixture. The test measures redundant work,
+not answer quality on the real corpus. Use the same live questions,
+snapshot, concurrency and timeout as KA-27. Compare paired latency and
+citation coverage alongside partial answers and errors. Inspect MULTI-30
+separately because it still requires all four scopes.
