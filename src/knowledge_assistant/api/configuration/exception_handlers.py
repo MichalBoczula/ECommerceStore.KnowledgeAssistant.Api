@@ -8,11 +8,17 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from knowledge_assistant.application.errors import (
+    AnswerAssemblyError,
     DependencyUnavailableError,
     ResourceNotFoundError,
     SnapshotNotActiveError,
 )
-from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.domain.errors import (
+    EvidenceVerificationError,
+    ModelCompletionError,
+    ModelFormatError,
+    ModelSelectionError,
+)
 
 from .problem_details import ApiProblemDetails, ApiValidationError
 
@@ -28,6 +34,7 @@ def problem(
     errors: list[ApiValidationError] | None = None,
     missing: list[str] | None = None,
     headers: dict | None = None,
+    verification: EvidenceVerificationError | None = None,
 ) -> JSONResponse:
     trace_id = str(uuid4())
     body = ApiProblemDetails(
@@ -42,6 +49,14 @@ def problem(
         missing_properties=missing or [],
     )
     # Never log request bodies, provider exception messages or generated content.
+    if verification is not None:
+        reason = {
+            ModelFormatError: "model_format",
+            ModelCompletionError: "model_completion",
+            ModelSelectionError: "model_reference",
+            AnswerAssemblyError: "assembly",
+        }.get(type(verification), "evidence_check")
+        logger.warning("Verification failed trace_id=%s reason=%s", trace_id, reason)
     logger.warning("API problem trace_id=%s status=%d code=%s", trace_id, status, code)
     return JSONResponse(
         status_code=status,
@@ -150,6 +165,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             503,
             "answer_verification_failed",
             "The answer could not be verified against the selected evidence.",
+            verification=exc,
         )
 
     @app.exception_handler(Exception)
