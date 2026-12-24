@@ -7,7 +7,6 @@ from openai import OpenAI
 
 from knowledge_assistant.api.app import create_app
 from knowledge_assistant.application.planning import AnswerPlan
-from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
 from knowledge_assistant.infrastructure.clients import openai_client
 from knowledge_assistant.infrastructure.configuration.settings import Settings
 
@@ -18,7 +17,6 @@ QUESTION = "Explain mobile phone validation and give me the JSON contract to cre
 
 @pytest.mark.parametrize("malformed", [False, True], ids=["valid-json", "malformed-json"])
 def test_api_validates_the_saved_agent_answer(demo, monkeypatch, malformed):
-    plan = EvidencePlanner().plan(QUESTION, demo.corpus.documents)
     calls = []
     identity = object()
 
@@ -46,7 +44,21 @@ def test_api_validates_the_saved_agent_answer(demo, monkeypatch, malformed):
         assert json.loads(schema) == AnswerPlan.model_json_schema()
         assert body["input"][1]["role"] == "user"
         evidence = json.loads(body["input"][1]["content"])["evidence"]
-        assert any(row["kind"] == "api_contract" for row in evidence)
+        sections = []
+        for row in evidence:
+            if row["kind"] in {"api_contract", "validation"}:
+                sections.append(
+                    dict(
+                        type=row["kind"],
+                        title=row["title"],
+                        text="",
+                        documentId=row["documentId"],
+                        sourceIds=[row["sourceId"]],
+                        ruleIds=[rule["ruleId"] for rule in row.get("rules", [])],
+                        generatedExampleJson=None,
+                    )
+                )
+        plan = AnswerPlan(status="answered", sections=sections, limitations=[])
         return httpx.Response(
             200,
             json={
@@ -98,7 +110,7 @@ def test_api_validates_the_saved_agent_answer(demo, monkeypatch, malformed):
             "/api/v1/query",
             json={"question": QUESTION, "service": "products", "snapshotId": "demo-v1"},
         )
-    assert len(calls) == 1
+    assert len(calls) == (2 if malformed else 1)
     assert [message.get("type") for message in calls[0]["input"]] == ["message", "message"]
     if malformed:
         assert response.status_code == 503
@@ -110,6 +122,7 @@ def test_api_validates_the_saved_agent_answer(demo, monkeypatch, malformed):
     answer = response.json()
     contract = next(s for s in answer["sections"] if s["type"] == "api_contract")
     assert (contract["method"], contract["path"]) == ("POST", "/mobile-phones")
+    assert any(s["type"] == "validation" and s["rules"] for s in answer["sections"])
     expected_sources = {doc.source.id for doc in demo.corpus.documents}
     assert set(contract["sourceIds"]) <= expected_sources
 
