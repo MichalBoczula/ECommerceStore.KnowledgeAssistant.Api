@@ -28,6 +28,7 @@ class EvidenceContext:
     example_ids: set[str]
     documented_examples: set[str]
     limited: bool
+    dropped_documents: bool = False
 
     def check(self, plan: AnswerPlan) -> AnswerPlan:
         plan = plan.model_copy(deep=True)
@@ -70,12 +71,16 @@ class EvidenceContext:
                     if plan.status == "answered":
                         plan.status = "partial"
         if self.limited:
+            cited = {source for section in plan.sections for source in section.source_ids}
+            incomplete = self.dropped_documents or any(
+                row["contentLimited"] and row["sourceId"] in cited for row in self.body["evidence"]
+            )
+            if plan.status == "answered" and (incomplete or plan.limitations):
+                plan.status = "partial"
             plan.limitations.append(
                 "Model context omitted some retrieved content; this answer "
                 "uses the supplied subset."
             )
-            if plan.status == "answered":
-                plan.status = "partial"
         return plan
 
 
@@ -110,6 +115,7 @@ def build_context(
             or len(encoded({**body, "evidence": [*body["evidence"], entry]})) > MAX_INPUT_BYTES
         ):
             result.limited = True
+            result.dropped_documents = True
             continue
         body["evidence"].append(entry)
         result.limited = result.limited or entry["contentLimited"]

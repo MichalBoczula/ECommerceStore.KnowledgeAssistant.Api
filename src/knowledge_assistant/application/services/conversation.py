@@ -31,6 +31,18 @@ _RESPONSE = re.compile(
     r"(?:json )?(?:response|odpowied[zź])(?: json| body| schema)?)",
     re.I,
 )
+_SHOW = r"(?:(?:show|give)(?: me)? (?:the |its )?|poka[zż] (?:mi )?)?"
+_REQUEST = re.compile(
+    _SHOW + r"(?:request(?: body| schema| json)?|schemat (?:żądania|zadania)|treść żądania)", re.I
+)
+_VALIDATION = re.compile(
+    _SHOW + r"(?:validation(?: rules)?|walidacj[eę]|(?:reguły|zasady) walidacji)", re.I
+)
+_OPERATION_TOPICS = {
+    "response": "response",
+    "request": "request schema",
+    "validation": "contract, validation",
+}
 _CONDITION = re.compile(
     r"(?:what if|what happens when|co je[śs]li|co gdy|gdy) (?:the )?"
     r"(?P<field>[\w.-]+)\s*(?:is|equals|=|wynosi|jest|ma warto[śs][ćc])\s*(?P<value>[-\w.]+)",
@@ -44,6 +56,8 @@ def intent(text: str) -> str:
         ("failure", _FAILURE),
         ("tests", _TESTS),
         ("response", _RESPONSE),
+        ("request", _REQUEST),
+        ("validation", _VALIDATION),
         ("condition", _CONDITION),
     ):
         if pattern.fullmatch(q):
@@ -162,6 +176,8 @@ def resolve(query: Query, docs: list[Document], mode: str, demo: bool) -> Follow
         or {d.source.id for d in candidates} != ids
     ):
         raise ResourceNotFoundError()
+    if not candidates and kind in {"request", "validation"}:
+        return None
     operation = None
     if len(candidates) == 1 and not query.operation_source_id:
         operation = candidates[0]
@@ -172,8 +188,8 @@ def resolve(query: Query, docs: list[Document], mode: str, demo: bool) -> Follow
             return choice
         operation = choice
     route = f"{operation.payload['method']} {operation.payload['path']}" if operation else ""
-    if kind == "response" and operation:
-        text = f"{route}, response"
+    if operation and kind in _OPERATION_TOPICS:
+        text = f"{route}, {_OPERATION_TOPICS[kind]}"
     else:
         # Keep the new question intact even when the previous topic filled the input.
         current = query.question

@@ -57,7 +57,12 @@ def problem(
             ModelSelectionError: "model_reference",
             AnswerAssemblyError: "assembly",
         }.get(type(verification), "evidence_check")
-        logger.warning("Verification failed trace_id=%s reason=%s", trace_id, reason)
+        logger.warning(
+            "Verification failed trace_id=%s reason=%s site=%s",
+            trace_id,
+            reason,
+            failure_site(verification),
+        )
     logger.warning("API problem trace_id=%s status=%d code=%s", trace_id, status, code)
     return JSONResponse(
         status_code=status,

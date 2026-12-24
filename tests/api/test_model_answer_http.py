@@ -1,6 +1,7 @@
 import json
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from knowledge_assistant.api.app import create_app
@@ -79,3 +80,37 @@ def test_invented_rule_ids_return_safe_problem_details(demo, caplog):
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["code"] == "answer_verification_failed"
     assert "made-up" not in response.text and "made-up" not in caplog.text
+
+
+@pytest.mark.parametrize("aliases,expected", [(0, 503), (1, 200), (2, 503)])
+def test_recovery_requires_unique_pinned_faq_even_when_retrieval_returns_contracts(
+    demo, aliases, expected
+):
+    from knowledge_assistant.domain.errors import ModelFormatError
+
+    class Broken:
+        mode = "model"
+
+        def plan(self, question, documents):
+            raise ModelFormatError("private output")
+
+    corpus = demo.corpus.model_copy(deep=True)
+    doc = next(d for d in corpus.documents if d.kind == "api_contract")
+    question = "What information is needed for a mobile phone?"
+    if aliases:
+        doc.payload["faqAliases"] = {"FAQ": question}
+    if aliases == 2:
+        other = doc.model_copy(deep=True)
+        other.id = other.source.id = "second"
+        other.operation_id = "second"
+        other.payload.update(operationId="second", path="/other")
+        corpus.documents.append(other)
+    with TestClient(create_app(corpus=corpus, planner=Broken())) as api:
+        res = api.post(
+            "/api/v1/query", json=dict(question=question, service="products", snapshotId="demo-v1")
+        )
+    assert res.status_code == expected
+    assert "private output" not in res.text
+    if expected == 200:
+        assert res.json()["answerMode"] == "evidence" and res.json()["status"] == "partial"
+        assert res.json()["sections"][0]["sourceIds"] == [doc.source.id]

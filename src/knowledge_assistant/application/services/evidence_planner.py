@@ -40,6 +40,17 @@ def _contract_section(doc: Document) -> PlanSection:
     )
 
 
+def recovered_contract(doc: Document, polish: bool) -> AnswerPlan:
+    message = (
+        "Nie udało się potwierdzić odpowiedzi modelu. Pokazuję kontrakt wybranej operacji. "
+        "Możesz dopytać o odpowiedź HTTP lub testy."
+        if polish
+        else "The model answer could not be verified. Here is the selected operation contract. "
+        "You can ask for its HTTP response or tests."
+    )
+    return AnswerPlan(status="partial", sections=[_contract_section(doc)], limitations=[message])
+
+
 def plan_api_lookup(question: str, documents: list[Document], limit: int) -> AnswerPlan | None:
     contracts = lookup_contracts(question, documents)
     if not contracts:
