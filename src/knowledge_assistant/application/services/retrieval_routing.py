@@ -8,7 +8,7 @@ from knowledge_assistant.domain.models import Document
 
 from ..contracts import Query
 from ..errors import DependencyUnavailableError
-from .evidence_catalog import intent
+from .evidence_catalog import Intent, intent
 from .query_planning import SearchTask
 
 logger = logging.getLogger(__name__)
@@ -26,11 +26,19 @@ def trace(strategy: str, service: str, attempt: int = 0, reason: str = "initial"
     )
 
 
+def requested_evidence(task: SearchTask) -> Intent:
+    legacy = intent(task.original.question)
+    return Intent(
+        legacy.validation or "validation" in task.sections,
+        legacy.contract or bool({"contract", "request", "response"}.intersection(task.sections)),
+    )
+
+
 def missing_evidence(task: SearchTask, docs: list[Document]) -> str:
     kinds = {d.kind for d in docs}
     if not kinds - {"operation_links"}:
         return "missing_evidence"
-    requested = intent(task.original.question)
+    requested = requested_evidence(task)
     if requested.validation and "validation" not in kinds:
         return "missing_rules"
     if requested.contract and "api_contract" not in kinds:
@@ -55,7 +63,7 @@ class ScopedSearch:
             if extra:
                 # Reserve one slot per requested kind before applying the candidate cap.
                 merged = docs + extra
-                requested = intent(self.task.original.question)
+                requested = requested_evidence(self.task)
                 priority = []
                 for kind, needed in (
                     ("api_contract", requested.contract),

@@ -68,12 +68,15 @@ def investigate(
     limit: int,
     graph: DependencyGraph,
     *,
+    sections: tuple[str, ...] = (),
     rounds: int = MAX_ROUNDS,
     tools: int = MAX_TOOLS,
 ) -> Answer:
     if not 1 <= rounds <= MAX_ROUNDS or not 1 <= tools <= MAX_TOOLS:
         raise ValueError("Invalid investigation budget")
-    tasks = {q.service: SearchTask(query, q.service, q.question) for q in questions}
+    tasks = {
+        q.service: SearchTask(query, q.service, q.question, sections=sections) for q in questions
+    }
     searches = {
         name: ScopedSearch(task, retrieve) for name, task in tasks.items() if name in available
     }
