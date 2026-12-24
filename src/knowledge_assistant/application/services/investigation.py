@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -15,6 +14,7 @@ from knowledge_assistant.domain.models import Document
 from ..contracts import Answer, Query, ServiceQuestion
 from .cross_service import compose
 from .evidence_budget import select_evidence
+from .profiling import QueryPool, measure
 from .query_planning import SearchTask, mentions_failure, polish_question
 from .retrieval_routing import MAX_ATTEMPTS, Retrieve, ScopedSearch, missing_evidence
 from .service_branch import ServiceBranch
@@ -123,7 +123,7 @@ def investigate(
                     blocked.add(name)
                 continue
             pending = pending[len(batch) :]
-            with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+            with QueryPool(max_workers=len(batch)) as pool:
                 wave = list(pool.map(fetch, batch))
             for name, reason, before, docs in wave:
                 if branches[name].error:
@@ -206,7 +206,8 @@ def investigate(
         config={"recursion_limit": 2 * MAX_ROUNDS + 2},
     )
 
-    budget = select_evidence(tasks, state["hits"], set(tasks), limit)
+    with measure("evidence_budget"):
+        budget = select_evidence(tasks, state["hits"], set(tasks), limit)
     results = {}
     left = state["remaining_tools"]
     gaps = dict(state["gaps"])
@@ -226,7 +227,7 @@ def investigate(
     def plan(name):
         return branches[name].attempt("answer", answer_one, tasks[name], jobs[name][0])
 
-    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+    with QueryPool(max_workers=max(1, len(jobs))) as pool:
         planned = list(pool.map(plan, jobs))
     for name, result in zip(jobs, planned, strict=True):
         docs, remaining = jobs[name]
@@ -244,9 +245,10 @@ def investigate(
             dict(step="answer", service=name, source_ids=sorted(cited), remaining_tools=remaining)
         )
 
-    answer = compose(
-        query, state["questions"], set(tasks), results, budget, mode, demo, graph, branches
-    )
+    with measure("compose"):
+        answer = compose(
+            query, state["questions"], set(tasks), results, budget, mode, demo, graph, branches
+        )
     pl = polish_question(query.question)
     if "invoices" in gaps:
         answer.limitations.append(

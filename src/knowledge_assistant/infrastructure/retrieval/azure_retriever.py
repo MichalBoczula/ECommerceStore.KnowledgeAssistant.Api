@@ -9,6 +9,7 @@ from openai import OpenAIError
 
 from knowledge_assistant.application.contracts import Query
 from knowledge_assistant.application.errors import DependencyUnavailableError
+from knowledge_assistant.application.services.profiling import measure
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
 
@@ -55,7 +56,9 @@ class AzureRetriever:
         self.embeddings = embeddings or EmbeddingClient(settings)
 
     def search(self, query: Query, limit: int = 12) -> list[Document]:
-        return expand_context(self.raw_hits(query, limit), self.corpus, query, limit)
+        hits = self.raw_hits(query, limit)
+        with measure("expansion", query.service):
+            return expand_context(hits, self.corpus, query, limit)
 
     def raw_hits(self, query: Query, limit: int) -> list[Document]:
         try:
@@ -71,7 +74,8 @@ class AzureRetriever:
         if not query.question.strip():
             return []
         try:
-            marker = self.client.get_document(manifest_key(self.corpus_sha, self.profile))
+            with measure("manifest", query.service):
+                marker = self.client.get_document(manifest_key(self.corpus_sha, self.profile))
         except ResourceNotFoundError:
             raise DependencyUnavailableError(
                 "Selected corpus has no completed index upload"
@@ -93,7 +97,9 @@ class AzureRetriever:
             if len(query.question.encode()) <= INPUT_BYTES
             else list(chunk_text("", query.question))
         )
-        vectors = self.embeddings.embed(inputs)
+        with measure("embedding", query.service) as metric:
+            metric.count = len(inputs)
+            vectors = self.embeddings.embed(inputs)
         vector = [sum(values) / len(vectors) for values in zip(*vectors, strict=True)]
         vector = validate_vector(vector, self.settings.embedding_dimensions)
         filtered = (
@@ -101,46 +107,48 @@ class AzureRetriever:
             + f" and service eq {literal(query.service)}"
             + f" and snapshotId eq {literal(query.snapshot_id)} and kind ne '{MANIFEST_KIND}'"
         )
-        results = self.client.search(
-            search_text=query.question,
-            filter=filtered,
-            top=min(limit * 4, 100),
-            select=[
-                "documentId",
-                "documentHash",
-                "service",
-                "snapshotId",
-                "kind",
-                "corpusHash",
-                "embeddingProfile",
-            ],
-            vector_queries=[
-                VectorizedQuery(
-                    vector=vector, k_nearest_neighbors=min(limit * 4, 100), fields="embedding"
-                )
-            ],
-            vector_filter_mode="preFilter",
-        )
-        docs, seen = [], set()
-        for row in results:
-            doc = self.documents.get(row.get("documentId"))
-            if (
-                doc is None
-                or row.get("corpusHash") != self.corpus_sha
-                or row.get("embeddingProfile") != self.profile
-                or row.get("service") != query.service
-                or row.get("snapshotId") != query.snapshot_id
-                or doc.source.service != query.service
-                or doc.source.snapshot_id != query.snapshot_id
-                or row.get("kind") != doc.kind
-                or row.get("documentHash") != self.hashes[doc.id]
-            ):
-                raise EvidenceVerificationError(
-                    "Search returned unknown, stale or out-of-scope evidence"
-                )
-            if doc.id not in seen:
-                seen.add(doc.id)
-                docs.append(doc)
+        with measure("hybrid_search", query.service) as metric:
+            results = self.client.search(
+                search_text=query.question,
+                filter=filtered,
+                top=min(limit * 4, 100),
+                select=[
+                    "documentId",
+                    "documentHash",
+                    "service",
+                    "snapshotId",
+                    "kind",
+                    "corpusHash",
+                    "embeddingProfile",
+                ],
+                vector_queries=[
+                    VectorizedQuery(
+                        vector=vector, k_nearest_neighbors=min(limit * 4, 100), fields="embedding"
+                    )
+                ],
+                vector_filter_mode="preFilter",
+            )
+            docs, seen = [], set()
+            for row in results:
+                doc = self.documents.get(row.get("documentId"))
+                if (
+                    doc is None
+                    or row.get("corpusHash") != self.corpus_sha
+                    or row.get("embeddingProfile") != self.profile
+                    or row.get("service") != query.service
+                    or row.get("snapshotId") != query.snapshot_id
+                    or doc.source.service != query.service
+                    or doc.source.snapshot_id != query.snapshot_id
+                    or row.get("kind") != doc.kind
+                    or row.get("documentHash") != self.hashes[doc.id]
+                ):
+                    raise EvidenceVerificationError(
+                        "Search returned unknown, stale or out-of-scope evidence"
+                    )
+                if doc.id not in seen:
+                    seen.add(doc.id)
+                    docs.append(doc)
+            metric.count = len(docs)
         return docs
 
     def close(self):

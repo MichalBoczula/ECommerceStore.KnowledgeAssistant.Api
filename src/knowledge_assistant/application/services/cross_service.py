@@ -1,7 +1,6 @@
 """Combine scoped answers with verified checkout relationships."""
 
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
@@ -13,6 +12,7 @@ from ..errors import DependencyUnavailableError
 from .checkout_summary import summarize_checkout
 from .evidence_budget import Selection, select_evidence
 from .evidence_projection import MAX_INPUT_BYTES
+from .profiling import QueryPool, measure
 from .query_planning import SERVICE_NAMES, SearchTask, polish_question
 from .retrieval_routing import Retrieve, ScopedSearch
 from .service_branch import ServiceBranch
@@ -47,10 +47,11 @@ def search_all(
     def search(name: str) -> list[Document] | None:
         return branches[name].attempt("search", searches[name].initial)
 
-    with ThreadPoolExecutor(max_workers=len(SERVICE_NAMES)) as pool:
+    with QueryPool(max_workers=len(SERVICE_NAMES)) as pool:
         hits = dict(zip(selected, pool.map(search, selected), strict=True))
         candidates = {name: docs for name, docs in hits.items() if docs is not None}
-        budget = select_evidence(tasks, candidates, required, limit)
+        with measure("evidence_budget"):
+            budget = select_evidence(tasks, candidates, required, limit)
 
         def plan(name: str) -> Answer | None:
             if hits[name] is None:
@@ -95,9 +96,10 @@ def search_all(
             replacements[name] = pool.submit(plan, name)
         for name, future in replacements.items():
             results[name] = future.result()
-    return compose(
-        query, subquestions, required, results, budget, retrieval_mode, is_demo, graph, branches
-    )
+    with measure("compose"):
+        return compose(
+            query, subquestions, required, results, budget, retrieval_mode, is_demo, graph, branches
+        )
 
 
 def compose(

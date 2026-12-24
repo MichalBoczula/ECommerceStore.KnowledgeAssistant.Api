@@ -159,3 +159,80 @@ def test_scoped_recovery_and_followups_use_only_the_pinned_contract(demo, failur
             post("Show me the request", conversation={**context, "snapshotId": "old"}).status_code
             == 409
         )
+
+
+def test_profile_distinguishes_interpretation_correction_and_usage(demo, caplog):
+    caplog.set_level("INFO", logger="knowledge_assistant.application.services.profiling")
+
+    class Retry(Client):
+        def create(self, **kwargs):
+            result = super().create(**kwargs)
+            result.usage = SimpleNamespace(input_tokens=34, output_tokens=12)
+            if len(self.answers) == 1:
+                result.output_text = "sensitive malformed text"
+            return result
+
+    client = Retry(reply())
+    with TestClient(app(demo.corpus, client)) as api:
+        res = api.post(
+            "/api/v1/query",
+            json=dict(
+                question="Where could I put a fresh mobile phone?",
+                service="products",
+                snapshotId="demo-v1",
+            ),
+        )
+    assert res.status_code == 200
+    stages = [
+        e
+        for r in caplog.records
+        if r.message.startswith("knowledge_stages ")
+        for e in json.loads(r.message.split(" ", 1)[1])["stages"]
+    ]
+    calls = [e for e in stages if e.get("provider") == "foundry"]
+    assert [(e["stage"], e["attempt"]) for e in calls] == [
+        ("interpreter", 1),
+        ("generation", 1),
+        ("generation", 2),
+    ]
+    assert all(e["input_tokens"] == 34 and e["output_tokens"] == 12 for e in calls)
+    assert [e["ok"] for e in stages if e["stage"] == "verification"] == [False, True]
+    assert "sensitive malformed text" not in caplog.text
+
+
+@pytest.mark.parametrize("reason", ["timeout", "throttled", "budget_exhausted"])
+def test_profile_reports_model_failure_without_provider_body(demo, monkeypatch, reason):
+    import httpx
+    from openai import APITimeoutError, RateLimitError
+
+    from knowledge_assistant.application.errors import DependencyUnavailableError
+    from knowledge_assistant.application.services import profiling as perf
+    from knowledge_assistant.application.services.answer_mapping import AnswerMapping, Profile
+    from knowledge_assistant.infrastructure.planning import model_planner
+
+    class Slow(Client):
+        def with_options(self, **kwargs):
+            return self
+
+        def create(self, **kwargs):
+            req = httpx.Request("POST", "https://example.invalid")
+            if reason == "timeout":
+                raise APITimeoutError(request=req)
+            raise RateLimitError("private", response=httpx.Response(429, request=req), body=None)
+
+    monkeypatch.setattr(model_planner, "monotonic", lambda: 10)
+    deadline = 10 if reason == "budget_exhausted" else 12
+    settings = Settings(
+        generation_mode="foundry",
+        foundry_project_endpoint="https://foundry-dev.services.ai.azure.com/api/projects/store-dev",
+        foundry_agent_name="ecommerce-knowledge-assistant",
+    )
+    model = ModelPlanner(settings, client=Slow(reply()))
+    mapping = AnswerMapping(Profile.CROSS_SERVICE, (), True, model_deadline=deadline)
+    with perf.profiling("all", False) as profile, pytest.raises(DependencyUnavailableError):
+        model.plan_with_profile("Explain checkout", demo.corpus.documents, mapping)
+    [failed] = [e for e in profile.events if not e["ok"]]
+    assert failed["failure"] == reason
+    assert failed["budget_ms"] == (deadline - 10) * 1000
+    assert failed["stage"] == ("model_budget" if reason == "budget_exhausted" else "generation")
+    assert "private" not in str(profile.events)

@@ -27,6 +27,7 @@ from .cross_service import search_all
 from .dependency_answers import answer_dependencies
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup, recovered_contract
+from .profiling import measure, route
 from .query_planning import SearchTask, choose_operation, polish_question
 from .retrieval_routing import ScopedSearch, trace
 from .semantic_fallback import Interpreter, resolve_semantics
@@ -79,19 +80,22 @@ class KnowledgeService:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
         # Keep the submitted wording in conversation history and provider-independent IDs.
-        normalized = body.model_copy(update={"question": normalize_question(body.question)})
-        follow = resolve(
-            normalized, self.corpus.documents, self.retriever.mode, self.corpus.is_demo
-        )
+        with measure("conversation"):
+            normalized = body.model_copy(update={"question": normalize_question(body.question)})
+            follow = resolve(
+                normalized, self.corpus.documents, self.retriever.mode, self.corpus.is_demo
+            )
         if isinstance(follow, Answer):
+            route("clarify")
             trace("clarification", body.service)
             return follow
         effective = follow.query if follow else normalized.model_copy(update={"conversation": None})
         answer = self._query(effective, follow)
         answer.service = body.service
-        if answer.dependency_edges:
-            verify_edges(answer, self.graph)
-        return remember(body, answer, follow, self.corpus.documents)
+        with measure("finalize"):
+            if answer.dependency_edges:
+                verify_edges(answer, self.graph)
+            return remember(body, answer, follow, self.corpus.documents)
 
     def _query(self, body: Query, follow: FollowUp | None) -> Answer:
         def retrieve(query: Query) -> list[Document]:
@@ -135,6 +139,7 @@ class KnowledgeService:
                 operation = self._pinned.get(matches.pop())
                 if not operation or operation not in docs or operation.kind != "api_contract":
                     raise
+                route("contract_recovery")
                 trace("contract_recovery", task.service, reason=type(error).__name__)
                 verified = recovered_contract(operation, polish_question(body.question))
                 verified = add_allure_examples(
@@ -151,8 +156,9 @@ class KnowledgeService:
                 return review_local(answer, docs, task.original.question)
 
         started = monotonic()
-        routing = build_query_plan(body, self.corpus, self.operations, follow)
-        mapping = map_answer(body.question, routing)
+        with measure("routing"):
+            routing = build_query_plan(body, self.corpus, self.operations, follow)
+            mapping = map_answer(body.question, routing)
         hints = ()
         if (
             not follow
@@ -163,6 +169,7 @@ class KnowledgeService:
                 routing, mapping, self.operations, self.corpus.documents, self.planner
             )
             routing, mapping, hints = resolution.plan, resolution.mapping, resolution.hints
+        route(routing.route)
         if routing.route in ("investigate", "cross_service"):
             # Share one model window across all scopes and passes, including interpretation.
             mapping = replace(mapping, model_deadline=started + 45.0)
@@ -170,6 +177,7 @@ class KnowledgeService:
             matches = list(routing.candidates)
             choice = choose_operation(body, matches, self.retriever.mode, self.corpus.is_demo)
             if isinstance(choice, Answer):
+                route("clarify")
                 trace("clarification", body.service)
                 return choice
             match = choice or (matches[0] if matches else None)
@@ -232,7 +240,9 @@ class KnowledgeService:
         return 50 if requests_endpoint_matrix(body.question) else self.max_candidates
 
     def _retrieve(self, body: Query) -> list[Document]:
-        documents = self.retriever.search(body, self._limit(body))
+        with measure("retrieval", body.service) as metric:
+            documents = self.retriever.search(body, self._limit(body))
+            metric.count = len(documents)
         if any(
             d.source.snapshot_id != body.snapshot_id
             or d.source.service != body.service
@@ -261,26 +271,29 @@ class KnowledgeService:
             if follow and follow.kind not in {"request", "response", "validation"}
             else plan_api_lookup(body.question, documents, limit)
         )
-        if follow and follow.kind == "tests":
-            plan = plan_tests(documents, body.question)
-            answer_mode = "evidence"
-        elif not documents:
-            plan = AnswerPlan(
-                status="not_found",
-                sections=[],
-                limitations=[
-                    "No supporting evidence was found in the selected service and snapshot."
-                ],
+        with measure("planning", task.service) as metric:
+            metric.count = len(documents)
+            if follow and follow.kind == "tests":
+                plan = plan_tests(documents, body.question)
+                answer_mode = "evidence"
+            elif not documents:
+                plan = AnswerPlan(
+                    status="not_found",
+                    sections=[],
+                    limitations=[
+                        "No supporting evidence was found in the selected service and snapshot."
+                    ],
+                )
+            elif lookup:
+                plan = lookup
+                answer_mode = "evidence"
+            elif mapping and isinstance(self.planner, ProfiledPlanner):
+                plan = self.planner.plan_with_profile(task.planning_question(), documents, mapping)
+            else:
+                plan = self.planner.plan(task.planning_question(), documents)
+        with measure("assembly", task.service):
+            plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)
+            answer = assemble(
+                body, documents, plan, answer_mode, self.retriever.mode, self.corpus.is_demo
             )
-        elif lookup:
-            plan = lookup
-            answer_mode = "evidence"
-        elif mapping and isinstance(self.planner, ProfiledPlanner):
-            plan = self.planner.plan_with_profile(task.planning_question(), documents, mapping)
-        else:
-            plan = self.planner.plan(task.planning_question(), documents)
-        plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)
-        answer = assemble(
-            body, documents, plan, answer_mode, self.retriever.mode, self.corpus.is_demo
-        )
-        return review_local(answer, documents, task.original.question)
+            return review_local(answer, documents, task.original.question)

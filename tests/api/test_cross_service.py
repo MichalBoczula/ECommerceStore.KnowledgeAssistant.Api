@@ -510,3 +510,34 @@ def test_parallel_replacement_plans_preserve_scope_order(demo, caplog):
     assert [s.id for s in answer.sources] == [f"src-{name}-fresh" for name in SERVICES]
     assert caplog.text.count(f"knowledge_branch_timing request_id={answer.request_id}") == 3
     assert QUESTION not in caplog.text
+
+
+def test_profile_tracks_scopes_and_distinguishes_followup(demo, caplog):
+    caplog.set_level("INFO", logger="knowledge_assistant.application.services.profiling")
+    with TestClient(create_app(corpus=corpus_for(demo))) as api:
+        body = query().model_dump(by_alias=True)
+        first = api.post("/api/v1/query", json=body).json()
+        second = api.post(
+            "/api/v1/query",
+            json={**body, "question": "Show those tests", "conversation": first["conversation"]},
+        ).json()
+    profiles = [
+        json.loads(line.split(" ", 1)[1])
+        for line in caplog.messages
+        if line.startswith("knowledge_profile ")
+    ]
+    assert [(p["request_id"], p["conversation"]) for p in profiles] == [
+        (first["requestId"], False),
+        (second["requestId"], True),
+    ]
+    batches = [
+        json.loads(line.split(" ", 1)[1])
+        for line in caplog.messages
+        if line.startswith("knowledge_stages ")
+    ]
+    for p in profiles:
+        stages = [e for b in batches if b["request_id"] == p["request_id"] for e in b["stages"]]
+        assert len(stages) == p["stage_count"]
+        assert {e["service"] for e in stages if e["stage"] == "planning"} == set(SERVICES)
+        assert p["model_calls"] == p["searches"] == p["provider_ms"] == 0
+        assert p["route"] == "cross_service"

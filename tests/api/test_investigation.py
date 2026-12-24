@@ -228,3 +228,26 @@ def test_parallel_investigation_keeps_order_and_tool_reservations(service, caplo
         "invoices",
     ]
     assert {"src-failure", "src-rule"} <= {s.id for s in answer.sources}
+
+
+def test_profile_joins_langgraph_retries_and_answers(service, caplog):
+    from knowledge_assistant.application.services import profiling as perf
+
+    caplog.set_level("INFO", logger=perf.__name__)
+    with perf.profiling("all", False) as profile:
+        answer = service.query(query())
+        profile.emit(answer.request_id, answer.status)
+    assert profile.route == "investigate"
+    stages = [
+        e
+        for line in caplog.messages
+        if line.startswith("knowledge_stages ")
+        for e in json.loads(line.split(" ", 1)[1])["stages"]
+    ]
+    assert sorted((e["service"], e["attempt"]) for e in stages if e["stage"] == "retrieval") == [
+        ("invoices", 1),
+        ("invoices", 2),
+        ("payments", 1),
+    ]
+    assert {e["service"] for e in stages if e["stage"] == "planning"} == {"payments", "invoices"}
+    assert sum(e["stage"] == "compose" for e in stages) == 1
