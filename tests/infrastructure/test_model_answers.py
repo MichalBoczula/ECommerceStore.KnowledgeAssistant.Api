@@ -59,6 +59,8 @@ def test_model_gets_a_compact_rule_catalog_and_preserves_the_configured_deployme
         policy = next(e for e in context["evidence"] if e["kind"] == "validation")
         assert policy["rules"][0]["ruleId"].startswith("rule-")
         assert "Do not fill gaps" in kwargs["instructions"]
+        assert "validation-analysis (v1)" in kwargs["instructions"]
+        assert QUESTION not in kwargs["instructions"]
         return response(EvidencePlanner().plan(QUESTION, docs))
 
     result = planner(parse).plan(QUESTION, docs)
@@ -288,6 +290,8 @@ def test_shared_budget_bounds_actual_model_inputs_and_preserves_citations(demo):
             return [d for d in docs if d.source.service == body.service][:limit]
 
     def parse(**kwargs):
+        assert "cross-service-analysis (v1)" in kwargs["instructions"]
+        assert "handoff" in kwargs["instructions"]
         calls.append(kwargs["input"])
         first = json.loads(kwargs["input"])["evidence"][0]
         section = PlanSection(

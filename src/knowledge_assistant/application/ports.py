@@ -1,4 +1,4 @@
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from knowledge_assistant.domain.models import Document
 
@@ -16,3 +16,14 @@ class AnswerPlanner(Protocol):
     mode: Literal["evidence", "model"]
 
     def plan(self, question: str, documents: list[Document]) -> AnswerPlan: ...
+
+
+if TYPE_CHECKING:
+    from .services.answer_mapping import AnswerMapping
+
+
+@runtime_checkable
+class ProfiledPlanner(Protocol):
+    def plan_with_profile(
+        self, question: str, documents: list[Document], mapping: "AnswerMapping"
+    ) -> AnswerPlan: ...

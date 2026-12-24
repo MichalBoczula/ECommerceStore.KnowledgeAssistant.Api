@@ -40,7 +40,11 @@ def test_api_validates_the_saved_agent_answer(demo, monkeypatch, malformed):
         assert body["store"] is False
         assert "text" not in body
         assert body["input"][0]["role"] == "developer"
-        schema = body["input"][0]["content"].splitlines()[-1]
+        developer = body["input"][0]["content"]
+        assert "validation-analysis (v1)" in developer
+        assert QUESTION not in developer
+        assert "D labels" in developer
+        schema = developer.splitlines()[-1]
         assert json.loads(schema) == AnswerPlan.model_json_schema()
         assert body["input"][1]["role"] == "user"
         evidence = json.loads(body["input"][1]["content"])["evidence"]
