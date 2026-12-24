@@ -94,10 +94,30 @@ Ambiguous and missing matches continue through the existing query pipeline.
 A map lookup uses a hash table. Context expansion and evidence verification
 can still scan the corpus. No new Azure Search fields or embeddings are needed.
 
+## KA-20 • Structured Query Plan
+
+After normalization and conversation resolution, the API builds an internal
+QueryPlan for the effective query. It records actions, service-owned entities,
+intents, requested sections, available and required services, pinned operation
+candidates, subquestions and whether to synthesize a checkout answer. The
+executor uses the plan for direct lookups, clarification, dependency queries,
+failure investigations and scoped or cross-service retrieval.
+
+An explicit method and path wins. A complete semantic command can include
+comma-separated contract sections, for example “add handset, validation,
+contract (response, request)”. Unknown qualifiers keep the full question on
+the existing retrieval path. In all-services mode, competing matches require
+clarification. The API validates the selected source against the same set.
+Scoped searches can still return multiple contracts. Only linked policies can
+supply validation rules. Missing rules produce a partial answer.
+
+The 660 offline language cases exercise plan construction with a demo snapshot
+and service fixtures. They check vocabulary, qualifiers and service scope.
+Focused HTTP tests verify compound requests, missing policies and ambiguous
+selection. Live retrieval and model quality still require a real refresh.
+
 ## Planned follow-ups
 
-- **KA-20 — Structured Query Plan.** Carry scope, candidate source IDs, intent,
-  requested sections and ambiguity through retrieval and answer planning.
 - **KA-21 — Answer Mapping and Dynamic Prompt Builder.** Keep versioned templates
   in the Python API for semantic interpretation, operation explanation, business
   flow, validation analysis, cross-service analysis, troubleshooting and test

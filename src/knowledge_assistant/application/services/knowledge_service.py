@@ -7,7 +7,7 @@ from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
 
 from ..contracts import Answer, Catalog, Query, Snapshot
-from ..errors import DependencyUnavailableError, ResourceNotFoundError, SnapshotNotActiveError
+from ..errors import DependencyUnavailableError, SnapshotNotActiveError
 from ..planning import AnswerPlan
 from ..ports import AnswerPlanner, KnowledgeRetriever
 from .allure_examples import add_allure_examples
@@ -16,18 +16,12 @@ from .claim_verification import review_local, verify_edges
 from .context_expansion import expand_context
 from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
-from .dependency_answers import answer_dependencies, dependency_question
-from .evidence_catalog import exact_route, lookup_contracts, operation_key, requests_endpoint_matrix
+from .dependency_answers import answer_dependencies
+from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup
-from .query_planning import (
-    SearchTask,
-    checkout_flow,
-    choose_operation,
-    clarify,
-    investigation_questions,
-    synthesis_requested,
-)
+from .query_planning import SearchTask, choose_operation
 from .retrieval_routing import ScopedSearch, trace
+from .structured_query import build_query_plan
 
 
 class KnowledgeService:
@@ -98,89 +92,52 @@ class KnowledgeService:
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
             return self._answer(task, docs, follow)
 
-        available = {d.source.service for d in self.corpus.documents}
-        if body.service != "all" and (body.service not in available or body.operation_source_id):
-            raise ResourceNotFoundError()
-        if body.service == "all" and any(
-            d.source.snapshot_id != body.snapshot_id for d in self.corpus.documents
-        ):
-            raise EvidenceVerificationError("Corpus contains mixed snapshots")
-        if exact_route(body.question):
-            matches = lookup_contracts(
-                body.question,
-                [
-                    d
-                    for d in self.corpus.documents
-                    if body.service in ("all", d.source.service)
-                    and d.source.snapshot_id == body.snapshot_id
-                ],
-            )
-            if len({d.source.service for d in matches}) != len(matches):
-                raise EvidenceVerificationError("Ambiguous operation in a single service")
+        routing = build_query_plan(body, self.corpus, self.operations, follow)
+        if routing.route in ("exact", "operation", "clarify"):
+            matches = list(routing.candidates)
             choice = choose_operation(body, matches, self.retriever.mode, self.corpus.is_demo)
             if isinstance(choice, Answer):
                 trace("clarification", body.service)
                 return choice
             match = choice or (matches[0] if matches else None)
-            return self._exact(
-                SearchTask(body, match.source.service if match else body.service), match
-            )
-        if not follow and not body.operation_source_id and (key := operation_key(body.question)):
-            candidates = self.operations.candidates(key, body.service)
-            if len(candidates) == 1:
-                match = candidates[0]
-                return self._exact(SearchTask(body, match.source.service, operation=match), match)
-        if body.service == "all":
-            choice = (
-                None
-                if follow
-                else clarify(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
-            )
-            if isinstance(choice, Answer):
-                trace("clarification", body.service)
-                return choice
-            if choice:
-                return self._exact(
-                    SearchTask(body, choice.source.service, operation=choice), choice
-                )
-            if (
-                not follow
-                and dependency_question(body.question)
-                and not checkout_flow(body.question)
-            ):
-                trace("dependency_graph", body.service)
-                return answer_dependencies(body, self.graph, self.corpus.is_demo)
-            if (not follow or follow.kind != "tests") and (
-                questions := investigation_questions(body)
-            ):
-                from .investigation import investigate
-
-                trace("langgraph", body.service)
-                return investigate(
-                    body,
-                    questions,
-                    available,
-                    retrieve,
-                    plan,
-                    self.retriever.mode,
-                    self.corpus.is_demo,
-                    self._limit(body),
-                    self.graph,
-                )
-            trace(self.retriever.mode, body.service, 1)
-            return search_all(
+            task = SearchTask(
                 body,
-                available,
+                match.source.service if match else body.service,
+                operation=match if routing.route != "exact" else None,
+                sections=routing.sections,
+            )
+            return self._exact(task, match)
+        if routing.route == "dependencies":
+            trace("dependency_graph", body.service)
+            return answer_dependencies(body, self.graph, self.corpus.is_demo)
+        if routing.route == "investigate":
+            from .investigation import investigate
+
+            trace("langgraph", body.service)
+            return investigate(
+                body,
+                list(routing.questions),
+                set(routing.services),
                 retrieve,
                 plan,
                 self.retriever.mode,
                 self.corpus.is_demo,
                 self._limit(body),
-                self.graph
-                if synthesis_requested(body.question) and not (follow and follow.kind == "tests")
-                else None,
+                self.graph,
+                sections=routing.sections,
             )
-        task = SearchTask(body, body.service)
+        if routing.route == "cross_service":
+            trace(self.retriever.mode, body.service, 1)
+            return search_all(
+                routing,
+                retrieve,
+                plan,
+                self.retriever.mode,
+                self.corpus.is_demo,
+                self._limit(body),
+                self.graph if routing.synthesize else None,
+            )
+        task = SearchTask(body, body.service, sections=routing.sections)
         trace(self.retriever.mode, body.service, 1)
         search = ScopedSearch(task, retrieve)
         docs = search.initial()[: self._limit(body)]

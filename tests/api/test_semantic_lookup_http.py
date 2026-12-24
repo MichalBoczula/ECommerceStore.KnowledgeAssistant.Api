@@ -53,3 +53,51 @@ def test_snapshot_mapping_resolves_all_services_scope_without_remote_search(demo
             assert answer["conversation"]["topic"] == question
             assert answer["sections"][0]["operationId"] == "createMobilePhone"
             assert {s["service"] for s in answer["sources"]} == {"products"}
+
+
+def test_multilingual_compound_request_preserves_validation_and_contract(demo):
+    corpus = demo.corpus
+    policy = next(d for d in corpus.documents if d.kind == "validation")
+    policy.payload["operationIds"] = ["createMobilePhone"]
+    with TestClient(create_app(corpus=corpus)) as client:
+        for question in (
+            "create mobile phone, validation, contract (response, request)",
+            "Jak dodać nowy telefon, walidacja, kontrakt (odpowiedź, żądanie)?",
+        ):
+            answer = client.post(
+                "/api/v1/query", json=dict(question=question, service="all", snapshotId="demo-v1")
+            ).json()
+            assert answer["answerMode"] == "evidence"
+            assert answer["conversation"]["topic"] == question
+            assert [s["type"] for s in answer["sections"]] == ["validation", "api_contract"]
+            assert answer["sections"][0]["sourceIds"] == [policy.source.id]
+
+
+def test_absent_validation_does_not_invent_policy(demo):
+    with TestClient(create_app(corpus=demo.corpus)) as client:
+        answer = client.post(
+            "/api/v1/query",
+            json=dict(
+                question="add handset, validation, response", service="all", snapshotId="demo-v1"
+            ),
+        ).json()
+        assert answer["status"] == "partial"
+        assert [s["type"] for s in answer["sections"]] == ["api_contract"]
+
+
+def test_ambiguous_semantic_match_requires_valid_source_selection(demo):
+    corpus = demo.corpus
+    other = next(d for d in corpus.documents if d.kind == "api_contract").model_copy(deep=True)
+    other.id = other.source.id = "second"
+    other.operation_id = "RegisterMobilePhone"
+    other.payload.update(operationId=other.operation_id, path="/devices")
+    corpus.documents.append(other)
+    with TestClient(create_app(corpus=corpus)) as client:
+        query = dict(question="add handset", service="all", snapshotId="demo-v1")
+        first = client.post("/api/v1/query", json=query).json()
+        assert len(first["clarificationOptions"]) == 2
+        query["operationSourceId"] = "unknown"
+        assert client.post("/api/v1/query", json=query).status_code == 404
+        query["operationSourceId"] = other.source.id
+        selected = client.post("/api/v1/query", json=query).json()
+        assert selected["sections"][0]["sourceIds"] == [other.source.id]

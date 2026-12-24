@@ -13,13 +13,13 @@ from ..errors import DependencyUnavailableError
 from .checkout_summary import summarize_checkout
 from .evidence_budget import Selection, select_evidence
 from .evidence_projection import MAX_INPUT_BYTES
-from .query_planning import SERVICE_NAMES, SearchTask, decompose, named_services
+from .query_planning import SERVICE_NAMES, SearchTask
 from .retrieval_routing import Retrieve, ScopedSearch
+from .structured_query import QueryPlan
 
 
 def search_all(
-    query: Query,
-    available: set[str],
+    routing: QueryPlan,
     retrieve: Retrieve,
     answer_one: Callable[[SearchTask, list[Document]], Answer],
     retrieval_mode: str,
@@ -27,14 +27,15 @@ def search_all(
     limit: int,
     graph: DependencyGraph | None = None,
 ) -> Answer:
-    selected = [name for name in SERVICE_NAMES if name in available]
-    named = named_services(query.question)
-    subquestions = decompose(query, named)
+    query = routing.query
+    selected = routing.services
+    subquestions = list(routing.questions)
+    required = set(routing.required)
     focus = {task.service: task.question for task in subquestions}
-    if focus:
-        selected = [name for name in selected if name in focus]
-    required = set(focus) or named or set(selected)
-    tasks = {name: SearchTask(query, name, focus.get(name, "")) for name in selected}
+    tasks = {
+        name: SearchTask(query, name, focus.get(name, ""), sections=routing.sections)
+        for name in selected
+    }
 
     searches = {
         name: ScopedSearch(task, retrieve, name in required) for name, task in tasks.items()

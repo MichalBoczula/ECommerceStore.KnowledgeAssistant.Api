@@ -91,6 +91,7 @@ class SearchTask:
     service: str
     focus: str = ""
     operation: Document | None = None
+    sections: tuple[str, ...] = ()
 
     def scoped_focus(self) -> str:
         # Keep verbatim clauses in the retrieval input, separate from the display text.
@@ -110,6 +111,12 @@ class SearchTask:
         if self.operation:
             payload = self.operation.payload
             topic = "parameters" if re.search(r"parametr|parameter", text, re.I) else "response"
+            if "validation" in self.sections:
+                topic = "contract, validation"
+                if "response" in self.sections:
+                    topic += ", response"
+            elif "request" in self.sections and "response" not in self.sections:
+                topic = "request schema"
             text = f"{payload['method']} {payload['path']}, {topic}"
         elif self.focus:
             # Preserve the complete question even at the public 4000-character limit.
@@ -250,12 +257,6 @@ def operation_candidates(question: str, documents: list[Document]) -> list[Docum
                 and not d.payload["path"].endswith("/pdf")
             ]
     return sorted(matches, key=lambda d: (d.source.service, d.payload["path"], d.payload["method"]))
-
-
-def clarify(
-    query: Query, documents: list[Document], mode: str, demo: bool
-) -> Answer | Document | None:
-    return choose_operation(query, operation_candidates(query.question, documents), mode, demo)
 
 
 def choose_operation(

@@ -171,6 +171,7 @@ _CONTRACT_TOPIC = (
 )
 _CONTRACT_ASK = r"(?:(?:give me|show(?: me)?|return|poka[zż](?: mi)?|podaj(?: mi)?) )?"
 _OPERATION_QUESTIONS = (
+    re.compile(_ROUTE + r", contract, validation(?:, response)?[?.!]?", re.I),
     re.compile(_ROUTE + r"[, :] *" + _CONTRACT_ASK + _CONTRACT_TOPIC + r"[?.!]?", re.I),
     re.compile(_CONTRACT_ASK + _CONTRACT_TOPIC + r" (?:for |dla )?" + _ROUTE + r"[?!]?", re.I),
 )
