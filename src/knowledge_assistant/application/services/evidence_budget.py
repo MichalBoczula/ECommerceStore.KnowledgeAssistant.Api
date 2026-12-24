@@ -56,7 +56,7 @@ def select_evidence(
                 continue
             seen[doc.id] = doc
             counts[name] += 1
-            size = len(encoded(project(doc)))
+            size = len(encoded(project(doc, question)))
             if size <= MAX_DOCUMENT_BYTES:
                 sizes[doc.id] = size
                 queues[name].append(doc)

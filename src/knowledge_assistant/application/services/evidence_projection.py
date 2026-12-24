@@ -2,6 +2,7 @@
 
 import json
 
+from knowledge_assistant.domain.faq import matches_faq, question_key
 from knowledge_assistant.domain.models import Document
 
 from .evidence_catalog import Intent, documented_example, policy_rules
@@ -100,7 +101,7 @@ def _response_summary(payload: dict) -> tuple[dict, bool]:
     return result, limited
 
 
-def project(doc: Document) -> dict:
+def project(doc: Document, question: str = "") -> dict:
     entry = {
         "documentId": doc.id,
         "sourceId": doc.source.id,
@@ -114,6 +115,8 @@ def project(doc: Document) -> dict:
             "operationIds", [doc.operation_id] if doc.operation_id else []
         ),
     }
+    if question and matches_faq(doc, question_key(question)):
+        entry["faqMatch"] = "exact"
     limited = len(doc.title.encode()) > 1000 or len(doc.source.path.encode()) > 1000
     warnings = doc.payload.get("ingestionWarnings", [])
     entry["relationshipWarnings"] = [

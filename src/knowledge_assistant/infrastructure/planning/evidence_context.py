@@ -16,6 +16,7 @@ from knowledge_assistant.application.services.evidence_projection import (
     schema_context as schema_context,
 )
 from knowledge_assistant.domain.errors import ModelSelectionError
+from knowledge_assistant.domain.faq import matches_faq, question_key
 from knowledge_assistant.domain.models import Document
 
 
@@ -107,11 +108,12 @@ def build_context(
             priority.update(scenario=0, execution=0)
         elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
             priority["flow"] = 0
-    ordered = sorted(documents, key=lambda d: priority.get(d.kind, 2))
+    key = question_key(question)
+    ordered = sorted(documents, key=lambda d: (not matches_faq(d, key), priority.get(d.kind, 2)))
     # The envelope includes the empty brackets. Only later entries need a comma.
     used = len(encoded(body))
     for doc in ordered:
-        entry = project(doc)
+        entry = project(doc, question)
         size = len(encoded(entry))
         total = used + size + int(bool(body["evidence"]))
         if size > MAX_DOCUMENT_BYTES or total > MAX_INPUT_BYTES:
