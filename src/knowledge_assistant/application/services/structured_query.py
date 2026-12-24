@@ -28,6 +28,7 @@ Route = Literal[
     "exact", "operation", "clarify", "dependencies", "investigate", "cross_service", "scoped"
 ]
 _CONTRACT = {"request", "response", "contract", "validation"}
+ANSWER_SECTIONS = _CONTRACT | {"flow", "dependencies", "errors", "scenarios", "executions"}
 
 
 @dataclass(frozen=True)
@@ -91,11 +92,7 @@ def build_query_plan(
     actions = frozenset(c.name for c in concepts("action"))
     entities = frozenset((c.service, c.name) for c in concepts("entity"))
     topics = tuple(dict.fromkeys(c.name for c in concepts("intent")))
-    sections = tuple(
-        t
-        for t in topics
-        if t in _CONTRACT | {"flow", "dependencies", "errors", "scenarios", "executions"}
-    )
+    sections = tuple(t for t in topics if t in ANSWER_SECTIONS)
     named = named_services(text) if all_services else {query.service}
     services = tuple(
         s for s in SERVICE_NAMES if s in available and (all_services or s == query.service)

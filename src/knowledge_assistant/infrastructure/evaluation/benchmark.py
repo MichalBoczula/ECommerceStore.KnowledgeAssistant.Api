@@ -66,7 +66,7 @@ def complete_context(question, docs):
 
 
 class MeteredPlanner(ModelPlanner):
-    def context_factory(self, question, documents):
+    def context_factory(self, question, documents, mapping):
         return self.context
 
     def _respond(self, **kwargs):

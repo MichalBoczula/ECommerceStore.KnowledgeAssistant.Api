@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 from knowledge_assistant.application.planning import AnswerPlan
-from knowledge_assistant.application.services.evidence_catalog import intent
+from knowledge_assistant.application.services.answer_mapping import AnswerMapping, Profile
+from knowledge_assistant.application.services.evidence_catalog import Intent, intent
 from knowledge_assistant.application.services.evidence_projection import (
     MAX_DOCUMENT_BYTES,
     MAX_INPUT_BYTES,
@@ -72,14 +73,29 @@ class EvidenceContext:
         return plan
 
 
-def build_context(question: str, documents: list[Document]) -> EvidenceContext:
+def build_context(
+    question: str, documents: list[Document], mapping: AnswerMapping | None = None
+) -> EvidenceContext:
     requested = intent(question)
+    if mapping:
+        requested = Intent(
+            requested.validation
+            or mapping.profile == Profile.VALIDATION
+            or "validation" in mapping.sections,
+            requested.contract
+            or bool({"request", "response", "contract"}.intersection(mapping.sections)),
+        )
     body = empty_body(question, requested)
     result = EvidenceContext(body, {}, set(), {}, set(), set(), False)
     priority = {
         "api_contract": 0 if requested.contract else 3,
         "validation": 1 if requested.validation else 3,
     }
+    if mapping:
+        if mapping.profile == Profile.TESTS:
+            priority.update(scenario=0, execution=0)
+        elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
+            priority["flow"] = 0
     ordered = sorted(documents, key=lambda d: priority.get(d.kind, 2))
     for doc in ordered:
         entry = project(doc)

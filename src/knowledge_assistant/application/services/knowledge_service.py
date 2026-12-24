@@ -9,9 +9,10 @@ from knowledge_assistant.domain.semantic.operations import OperationMap
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import DependencyUnavailableError, SnapshotNotActiveError
 from ..planning import AnswerPlan
-from ..ports import AnswerPlanner, KnowledgeRetriever
+from ..ports import AnswerPlanner, KnowledgeRetriever, ProfiledPlanner
 from .allure_examples import add_allure_examples
 from .answer_assembler import assemble
+from .answer_mapping import AnswerMapping, map_answer
 from .claim_verification import review_local, verify_edges
 from .context_expansion import expand_context
 from .conversation import FollowUp, plan_tests, remember, resolve
@@ -90,7 +91,7 @@ class KnowledgeService:
             return follow.select(docs) if follow else docs
 
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
-            return self._answer(task, docs, follow)
+            return self._answer(task, docs, follow, mapping)
 
         routing = build_query_plan(body, self.corpus, self.operations, follow)
         if routing.route in ("exact", "operation", "clarify"):
@@ -107,6 +108,7 @@ class KnowledgeService:
                 sections=routing.sections,
             )
             return self._exact(task, match)
+        mapping = map_answer(body.question, routing)
         if routing.route == "dependencies":
             trace("dependency_graph", body.service)
             return answer_dependencies(body, self.graph, self.corpus.is_demo)
@@ -170,7 +172,11 @@ class KnowledgeService:
         return documents
 
     def _answer(
-        self, task: SearchTask, documents: list[Document], follow: FollowUp | None = None
+        self,
+        task: SearchTask,
+        documents: list[Document],
+        follow: FollowUp | None = None,
+        mapping: AnswerMapping | None = None,
     ) -> Answer:
         body = task.retrieval()
         limit = self._limit(body)
@@ -198,6 +204,8 @@ class KnowledgeService:
         elif lookup:
             plan = lookup
             answer_mode = "evidence"
+        elif mapping and isinstance(self.planner, ProfiledPlanner):
+            plan = self.planner.plan_with_profile(task.planning_question(), documents, mapping)
         else:
             plan = self.planner.plan(task.planning_question(), documents)
         plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)

@@ -116,15 +116,41 @@ and service fixtures. They check vocabulary, qualifiers and service scope.
 Focused HTTP tests verify compound requests, missing policies and ambiguous
 selection. Live retrieval and model quality still require a real refresh.
 
+## KA-21 • Answer Mapping and Dynamic Prompt Builder
+
+For model-backed answers the API chooses a profile from the effective query
+before service-specific search hints are added. Direct contract lookups,
+verified dependency answers and evidence-only responses retain their local paths.
+
+| Priority | Profile | Example |
+| --- | --- | --- |
+| 1 | test-coverage | Which failed payments have Allure runs? |
+| 2 | troubleshooting | Co się stanie z fakturą, gdy płatność się nie powiedzie? |
+| 3 | validation-analysis | Show the required fields and validation rules. |
+| 4 | cross-service-analysis | Compare checkout in Orders, Products and Payments. |
+| 5 | business-flow | Opisz proces rejestracji klienta. |
+| 6 | operation-explanation | How can I add a mobile phone? |
+
+A specialized question spanning multiple services keeps its primary profile
+and receives the handoff instructions. The service-specific planners can
+describe only their own evidence. The server verifies references and assembles
+supported relationships. Explicit section requests survive profile selection.
+
+The API packages `infrastructure/planning/prompts_v1.yaml` with the wheel.
+The prompt builder combines trusted blocks and allowed section names. User
+input and documents remain in the data message. Both model transports use
+the same profiles. Foundry receives extra reference-label guidance.
+The semantic-interpreter block is reserved for KA-22.
+
+The initial template has a separate 4,096 UTF-8 byte limit. The provider schema,
+retry guidance and 64,000-byte evidence budget are separate. These are byte
+limits, not token counts. The configured output token cap still applies.
+Look for `knowledge_prompt` in the API logs for the template version,
+profile, cross-service flag and instruction size. For a new prompt revision,
+add a versioned YAML file, update VERSION and run the profile and adapter tests.
+
 ## Planned follow-ups
 
-- **KA-21 — Answer Mapping and Dynamic Prompt Builder.** Keep versioned templates
-  in the Python API for semantic interpretation, operation explanation, business
-  flow, validation analysis, cross-service analysis, troubleshooting and test
-  coverage. Build the prompt from the plan, selected profile and relevant pinned
-  evidence. Include only required sections and record the template version.
-  Test profile selection, token budgets, citations and missing evidence for
-  single-service and cross-service questions in Polish and English.
 - **KA-22 — Semantic Fallback.** Use the existing Foundry integration for at
   most one bounded interpretation call when deterministic routing is inconclusive.
   Supply the question and a shortlist of snapshot-scoped service and operation

@@ -44,9 +44,9 @@ class EvaluationService(KnowledgeService):
 
     documents: list[Document]
 
-    def _answer(self, task, documents, follow=None):
+    def _answer(self, task, documents, follow=None, mapping=None):
         self.documents = [d.model_copy(deep=True) for d in documents]
-        return super()._answer(task, documents, follow)
+        return super()._answer(task, documents, follow, mapping)
 
 
 def _cited_allure_cases(answer: Answer, by_source: dict[str, Document], corpus: Corpus) -> set[str]:
