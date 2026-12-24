@@ -37,7 +37,7 @@ def problem(
     headers: dict | None = None,
     verification: EvidenceVerificationError | None = None,
 ) -> JSONResponse:
-    trace_id = str(uuid4())
+    trace_id = getattr(request.state, "query_trace_id", None) or str(uuid4())
     body = ApiProblemDetails(
         type="about:blank",
         title=HTTPStatus(status).phrase,

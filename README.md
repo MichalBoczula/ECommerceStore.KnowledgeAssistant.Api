@@ -245,6 +245,8 @@ separate work. Top-K similarity results must never be presented as a complete in
 
 ## Answer-quality evaluation
 
+See [query profiling](docs/query-profiling.md) for request timelines and Azure Log Analytics queries.
+
 `knowledge evaluate` runs reviewed questions through the same retrieval, planning and
 assembly flow as the API. The repository includes 25 source-pinned Products questions
 and a separate four-case synthetic CI smoke suite. Reports check evidence scope,

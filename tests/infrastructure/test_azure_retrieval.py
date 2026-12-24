@@ -386,3 +386,41 @@ def test_endpoint_matrix_lists_every_scoped_operation_with_an_openapi_source(inv
         for path, (method, operation) in sorted(INVOICE_ROUTES.items())
     ]
     assert len(matrix["sourceIds"]) == len(INVOICE_ROUTES) == len(answer["sources"])
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_query_timeline_includes_lazy_pages_and_correlates_http_errors(
+    demo, cloud, tmp_path, caplog, monkeypatch, fail
+):
+    from knowledge_assistant.application.services import profiling as perf
+
+    caplog.set_level("INFO", logger=perf.__name__)
+    retriever, plan = prepared(demo, cloud, tmp_path)
+    clock = [0]
+    monkeypatch.setattr(perf, "perf_counter_ns", lambda: clock[0])
+
+    def search(**kwargs):
+        clock[0] += 12_000_000
+        yield plan.rows[0]
+        clock[0] += 33_000_000
+        if fail:
+            raise AzureError("secret upstream data")
+
+    cloud.search.search = search
+    with TestClient(create_app(corpus=demo.corpus, retriever=retriever)) as api:
+        res = api.post("/api/v1/query", json=QUERY.model_dump(by_alias=True))
+    assert res.status_code == (503 if fail else 200)
+    key = res.json()["traceId" if fail else "requestId"]
+    records = [r.message for r in caplog.records if r.name == perf.__name__]
+    assert all(QUERY.question not in line and "secret" not in line for line in records)
+    summary, *batches = [json.loads(line.split(" ", 1)[1]) for line in records]
+    assert summary["outcome"] == ("error" if fail else res.json()["status"])
+    assert all(item["request_id"] == key for item in [summary, *batches])
+    assert [b["offset"] for b in batches] == list(range(0, summary["stage_count"], 6))
+    stages = [e for b in batches for e in b["stages"]]
+    assert len(stages) == summary["stage_count"]
+    assert {"manifest", "embedding", "hybrid_search"} <= {e["stage"] for e in stages}
+    reads = [e for e in stages if e["stage"] == "hybrid_search"]
+    assert all(e["ms"] == 45 and e["ok"] is not fail for e in reads)
+    assert summary["searches"] == len(reads)
+    assert summary["provider_ms"] == summary["total_ms"] == 45 * len(reads)

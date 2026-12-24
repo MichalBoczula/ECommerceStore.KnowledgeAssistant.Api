@@ -10,6 +10,7 @@ from knowledge_assistant.application.errors import DependencyUnavailableError
 from knowledge_assistant.application.planning import AnswerPlan
 from knowledge_assistant.application.services.answer_mapping import AnswerMapping, map_answer
 from knowledge_assistant.application.services.evidence_catalog import intent
+from knowledge_assistant.application.services.profiling import measure
 from knowledge_assistant.application.services.request_examples import resolve_example
 from knowledge_assistant.application.services.semantic_fallback import Interpretation
 from knowledge_assistant.domain.errors import (
@@ -118,7 +119,9 @@ class ModelPlanner:
             raise ModelFormatError("Model response did not match the answer plan") from None
 
     def _plan(self, question: str, documents: list[Document], mapping: AnswerMapping) -> AnswerPlan:
-        context = self.context_factory(question, documents, mapping)
+        with measure("projection") as metric:
+            context = self.context_factory(question, documents, mapping)
+            metric.count = len(context.document_sources)
         if not context.document_sources:
             return AnswerPlan(
                 status="not_found",
@@ -157,11 +160,13 @@ class ModelPlanner:
                 instructions=instructions,
                 body=refs.body if refs else context.body,
                 text_format=AnswerPlan,
+                attempt=attempt + 1,
                 deadline=deadline,
             )
             try:
-                parsed = self._parse_output(result, AnswerPlan)
-                return context.check(refs.restore(parsed) if refs else parsed)
+                with measure("verification", attempt=attempt + 1):
+                    parsed = self._parse_output(result, AnswerPlan)
+                    return context.check(refs.restore(parsed) if refs else parsed)
             except (ModelSelectionError, ModelFormatError) as exc:
                 if not refs or attempt or (deadline is not None and deadline - monotonic() < 8):
                     raise
@@ -178,15 +183,42 @@ class ModelPlanner:
         instructions: str,
         body: dict,
         text_format: type[BaseModel],
+        attempt: int = 1,
         deadline: float | None = None,
     ):
         client = self.client
         if deadline is not None:
             remaining = deadline - monotonic()
             if remaining <= 0:
-                raise DependencyUnavailableError()
+                with measure("model_budget") as metric:
+                    metric.failure = "budget_exhausted"
+                    metric.budget_ms = 0
+                    raise DependencyUnavailableError()
             # Avoid stacking automatic transport retries on the explicit selection retry.
             client = client.with_options(max_retries=0, timeout=remaining)
+        stage = {
+            Interpretation: "interpreter",
+            RequestExample: "example",
+            AnswerPlan: "generation",
+        }[text_format]
+        with measure(stage, attempt=attempt, provider=self.settings.generation_mode) as metric:
+            if deadline is not None:
+                metric.budget_ms = round(remaining * 1000)
+            try:
+                result = self._send(client, instructions, body, text_format)
+            except (APITimeoutError, TimeoutError):
+                metric.failure = "timeout"
+                raise
+            except APIStatusError as exc:
+                if exc.status_code == 429:
+                    metric.failure = "throttled"
+                raise
+            usage = getattr(result, "usage", None)
+            metric.input_tokens = getattr(usage, "input_tokens", None)
+            metric.output_tokens = getattr(usage, "output_tokens", None)
+            return result
+
+    def _send(self, client, instructions, body, text_format):
         content = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
         options = {
             "max_output_tokens": self.settings.max_output_tokens,
