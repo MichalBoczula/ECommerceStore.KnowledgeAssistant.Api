@@ -15,6 +15,9 @@ def test_equivalent_creation_questions_return_same_documented_contract(demo):
             "How can i add new mobile phone?",
             "Jak dodać nowy telefon?",
             "How do I create a handset?",
+            "Hey, please how i can creat a mobile phnoe?",
+            "Prosze, jak moge dodac nowy telefon?",
+            "How add a moblie phone?",
         ):
             response = client.post(
                 "/api/v1/query",
@@ -23,6 +26,7 @@ def test_equivalent_creation_questions_return_same_documented_contract(demo):
             assert response.status_code == 200
             answer = response.json()
             assert answer["answerMode"] == "evidence"
+            assert answer["conversation"]["topic"] == question
             contracts = [s for s in answer["sections"] if s["type"] == "api_contract"]
             assert [(s["method"], s["path"]) for s in contracts] == [("POST", "/mobile-phones")]
             assert contracts[0]["sourceIds"] == [

@@ -50,6 +50,9 @@ class SemanticDictionary:
         self._index = MappingProxyType({k: frozenset(v) for k, v in index.items()})
         self._width = max(len(key) for _, key in index)
 
+    def vocabulary(self) -> frozenset[str]:
+        return frozenset(word for _, phrase in self._index for word in phrase)
+
     def lookup(self, kind: Kind, phrase: str) -> frozenset[Concept]:
         return self._index.get((kind, words(phrase)), frozenset())
 

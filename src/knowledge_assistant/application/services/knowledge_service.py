@@ -3,6 +3,7 @@ from functools import cached_property
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
+from knowledge_assistant.domain.semantic.normalization import normalize_question
 
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import DependencyUnavailableError, ResourceNotFoundError, SnapshotNotActiveError
@@ -69,11 +70,15 @@ class KnowledgeService:
     def query(self, body: Query) -> Answer:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
-        follow = resolve(body, self.corpus.documents, self.retriever.mode, self.corpus.is_demo)
+        # Keep the submitted wording in conversation history and provider-independent IDs.
+        normalized = body.model_copy(update={"question": normalize_question(body.question)})
+        follow = resolve(
+            normalized, self.corpus.documents, self.retriever.mode, self.corpus.is_demo
+        )
         if isinstance(follow, Answer):
             trace("clarification", body.service)
             return follow
-        effective = follow.query if follow else body.model_copy(update={"conversation": None})
+        effective = follow.query if follow else normalized.model_copy(update={"conversation": None})
         answer = self._query(effective, follow)
         answer.service = body.service
         if answer.dependency_edges:

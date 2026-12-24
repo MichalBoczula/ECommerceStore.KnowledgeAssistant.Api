@@ -2,8 +2,8 @@ create:
   en: [create, add, register, insert, save]
   pl: [dodaj, dodać, utwórz, utworzyć, stwórz, stworzyć, zarejestruj, zarejestrować, zapisz]
 update:
-  en: [update, modify, edit, change, replace, save]
-  pl: [zmień, zmienić, modyfikuj, edytuj, zaktualizuj, zaktualizować, zapisz]
+  en: [update, updating, modify, edit, change, replace, save]
+  pl: [aktualizacja, zmień, zmienić, modyfikuj, edytuj, zaktualizuj, zaktualizować, zapisz]
 read:
   en: [get, retrieve, fetch, read, look up, find]
   pl: [pobierz, pobrać, odczytaj, odczytać, znajdź, wyświetl]
@@ -12,7 +12,7 @@ list:
   pl: [wylistuj, pokaż wszystkie, przeglądaj]
 delete:
   en: [delete, remove]
-  pl: [usuń, usunąć, skasuj]
+  pl: [usunięcie, usuń, usunąć, skasuj]
 deactivate:
   en: [deactivate, disable]
   pl: [dezaktywuj, wyłącz]
