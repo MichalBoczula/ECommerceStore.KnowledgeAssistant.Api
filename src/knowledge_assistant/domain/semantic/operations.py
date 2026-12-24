@@ -90,6 +90,14 @@ class OperationMap:
             return ()
         return self._index.get(key, ())
 
+    def matching_entities(self, entities: frozenset[tuple[str, str]]) -> dict[str, str]:
+        return {
+            doc.id: action
+            for (action, entity), docs in self._index.items()
+            if (entity.service, entity.name) in entities
+            for doc in docs
+        }
+
     def report(self) -> dict:
         def entry(doc, status, action=None, entity=None):
             return dict(

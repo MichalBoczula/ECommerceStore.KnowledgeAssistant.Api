@@ -37,3 +37,7 @@ def build_prompt(mapping: AnswerMapping, kinds: set[str], *, foundry: bool) -> s
     if len(prompt.encode()) > MAX_INSTRUCTION_BYTES:
         raise RuntimeError("Answer instructions exceed the template budget")
     return prompt
+
+
+def interpreter_prompt() -> str:
+    return _TEMPLATES["semantic-interpreter"]

@@ -1,5 +1,6 @@
 import json
 import logging
+from time import monotonic
 
 from azure.core.exceptions import AzureError
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
@@ -10,6 +11,7 @@ from knowledge_assistant.application.planning import AnswerPlan
 from knowledge_assistant.application.services.answer_mapping import AnswerMapping, map_answer
 from knowledge_assistant.application.services.evidence_catalog import intent
 from knowledge_assistant.application.services.request_examples import resolve_example
+from knowledge_assistant.application.services.semantic_fallback import Interpretation
 from knowledge_assistant.domain.errors import (
     EvidenceVerificationError,
     ModelCompletionError,
@@ -22,7 +24,7 @@ from knowledge_assistant.domain.text import tokens
 from ..clients.openai_client import foundry_agent_client, openai_client
 from ..configuration.settings import Settings
 from .evidence_context import EvidenceContext, build_context
-from .prompt_builder import VERSION, build_prompt
+from .prompt_builder import VERSION, build_prompt, interpreter_prompt
 from .references import EvidenceReferences
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,37 @@ class ModelPlanner:
         else:
             settings.require_azure(chat=True)
             self.client = client or openai_client(settings)
+
+    @property
+    def interpreter_enabled(self) -> bool:
+        return self.settings.generation_mode == "foundry"
+
+    def interpret(self, body: dict) -> Interpretation | None:
+        if not self.interpreter_enabled:
+            return None
+        start = monotonic()
+        result = None
+        outcome = "fallback"
+        try:
+            result = self._respond(
+                instructions=interpreter_prompt(), body=body, text_format=Interpretation
+            )
+            parsed = self._parse_output(result, Interpretation)
+            outcome = parsed.decision
+            return parsed
+        except (OpenAIError, AzureError, ValueError, TimeoutError):
+            return None
+        finally:
+            usage = getattr(result, "usage", None)
+            logger.info(
+                "knowledge_interpreter version=%s decision=%s latency_ms=%d "
+                "input_tokens=%s output_tokens=%s",
+                VERSION,
+                outcome,
+                (monotonic() - start) * 1000,
+                getattr(usage, "input_tokens", None),
+                getattr(usage, "output_tokens", None),
+            )
 
     def plan(self, question: str, documents: list[Document]) -> AnswerPlan:
         return self.plan_with_profile(question, documents, map_answer(question))
@@ -144,7 +177,11 @@ class ModelPlanner:
             # The saved agent's endpoint rejects per-request text.format overrides.
             # It requires an explicit type on each input message.
             schema = json.dumps(text_format.model_json_schema(), separators=(",", ":"))
-            return self.client.responses.create(
+            client = self.client
+            if text_format is Interpretation:
+                client = self.client.with_options(max_retries=0, timeout=8.0)
+                options["max_output_tokens"] = min(512, self.settings.max_output_tokens)
+            return client.responses.create(
                 input=[
                     {
                         "type": "message",
