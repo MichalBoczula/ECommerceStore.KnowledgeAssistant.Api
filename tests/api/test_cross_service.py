@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +8,12 @@ from knowledge_assistant.application.contracts import Query
 from knowledge_assistant.application.errors import DependencyUnavailableError
 from knowledge_assistant.application.services.evidence_planner import EvidencePlanner
 from knowledge_assistant.application.services.knowledge_service import KnowledgeService
-from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.domain.errors import (
+    EvidenceVerificationError,
+    ModelCompletionError,
+    ModelFormatError,
+    ModelSelectionError,
+)
 from knowledge_assistant.infrastructure.retrieval.local_retriever import LocalRetriever
 from knowledge_assistant.main import create_app
 
@@ -348,3 +354,122 @@ def test_product_no_op_steps_remain_local_evidence(demo, command, step, question
     assert step in answer.sections[0].content
     assert answer.sections[0].source_ids == [flow.source.id]
     assert not answer.dependency_edges
+
+
+@pytest.mark.parametrize("stage", ["search", "answer", "retry"])
+@pytest.mark.parametrize("language", ["english", "polish"])
+def test_multi20_branch_failure_preserves_only_verified_siblings(demo, caplog, stage, language):
+    cases = json.loads(Path("evaluation/semantic-660.json").read_text(encoding="utf-8"))
+    text = next(c for c in cases if c["id"] == "MULTI-20")["questions"][language]
+    corpus = corpus_for(demo)
+    retriever = LocalRetriever(corpus)
+
+    def search(body, limit):
+        if body.service == "payments":
+            if stage == "search":
+                raise KeyError("private upstream body")
+            if stage == "retry" and body.question.startswith("payments "):
+                raise RuntimeError("private upstream body")
+        return [d for d in corpus.documents if d.source.service == body.service]
+
+    retriever.search = search
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            if documents[0].source.service == "payments":
+                if stage == "retry":
+                    return super().plan("astronomy", documents)
+                raise ModelSelectionError("private upstream body")
+            return super().plan("checkout", documents)
+
+    with TestClient(create_app(corpus=corpus, retriever=retriever, planner=Planner())) as client:
+        response = client.post("/api/v1/query", json=query(text).model_dump(by_alias=True))
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "partial"
+    assert {s["service"] for s in data["sources"]} == {"invoices", "products"}
+    assert "src-payments" not in response.text
+    assert "private upstream body" not in caplog.text + response.text
+    assert any("Payments" in note for note in data["limitations"])
+    assert f"request_id={data['requestId']} service=payments stage={stage}" in caplog.text
+
+
+@pytest.mark.parametrize("failure", [KeyError, RuntimeError])
+def test_unexpected_error_without_surviving_evidence_keeps_500(demo, caplog, failure):
+    corpus = corpus_for(demo)
+    retriever = LocalRetriever(corpus)
+
+    def broken(body, limit):
+        raise failure("private text")
+
+    retriever.search = broken
+    with TestClient(
+        create_app(corpus=corpus, retriever=retriever), raise_server_exceptions=False
+    ) as client:
+        result = client.post("/api/v1/query", json=query().model_dump(by_alias=True))
+    assert result.status_code == 500
+    assert f"trace_id={result.json()['traceId']} site={failure.__name__}" in caplog.text
+    assert "private text" not in caplog.text + result.text
+
+
+def failed_variants():
+    # KA-24 HTTP 503 inputs. Provider outputs were not recorded. Inject failure
+    # at a single service boundary, keeping the original questions verbatim.
+    variants = {
+        "MULTI-09": ("english", "typo", "technical"),
+        "MULTI-10": ("casual", "grammar", "technical"),
+        "MULTI-11": ("technical",),
+        "MULTI-13": ("english",),
+        "MULTI-20": ("polish",),
+        "MULTI-25": ("technical",),
+        "MULTI-30": ("english", "grammar", "typo", "technical"),
+    }
+    for case in json.loads(Path("evaluation/semantic-660.json").read_text(encoding="utf-8")):
+        for i, variant in enumerate(variants.get(case["id"], ())):
+            yield pytest.param(
+                case["questions"][variant],
+                case["services"],
+                (ModelSelectionError, ModelCompletionError, ModelFormatError)[i % 3],
+                id=case["id"] + "-" + variant,
+            )
+
+
+@pytest.mark.parametrize("text,services,failure", list(failed_variants()))
+def test_ka24_model_failure_in_one_service_only(demo, text, services, failure):
+    corpus = corpus_for(demo, ("invoices", "users", "payments", "products"))
+    failed = services[0]
+    retriever = LocalRetriever(corpus)
+    retriever.search = lambda body, limit: [
+        d for d in corpus.documents if d.source.service == body.service
+    ]
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            if documents[0].source.service == failed:
+                raise failure("private rejected output")
+            return super().plan("checkout", documents)
+
+    with TestClient(create_app(corpus=corpus, retriever=retriever, planner=Planner())) as client:
+        response = client.post("/api/v1/query", json=query(text).model_dump(by_alias=True))
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "partial"
+    cited = {s["service"] for s in data["sources"]}
+    assert failed not in cited and cited.intersection(services)
+    assert "private rejected output" not in response.text
+    assert any("unverified" in note or "zweryfikować" in note for note in data["limitations"])
+
+
+def test_no_verified_sibling_preserves_verification_error(demo):
+    corpus = corpus_for(demo)
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            if documents[0].source.service == "payments":
+                raise ModelFormatError("private")
+            return super().plan("astronomy", documents)
+
+    with TestClient(create_app(corpus=corpus, planner=Planner())) as client:
+        response = client.post("/api/v1/query", json=query().model_dump(by_alias=True))
+    assert response.status_code == 503
+    assert response.json()["code"] == "answer_verification_failed"

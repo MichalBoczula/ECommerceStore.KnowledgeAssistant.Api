@@ -15,7 +15,7 @@ from knowledge_assistant.application.services.evidence_projection import (
 from knowledge_assistant.application.services.evidence_projection import (
     schema_context as schema_context,
 )
-from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.domain.errors import ModelSelectionError
 from knowledge_assistant.domain.models import Document
 
 
@@ -31,11 +31,19 @@ class EvidenceContext:
 
     def check(self, plan: AnswerPlan) -> AnswerPlan:
         plan = plan.model_copy(deep=True)
+        if plan.status == "not_found" and plan.sections:
+            raise ModelSelectionError("Not-found model output contains sections")
         for section in plan.sections:
+            if section.type == "explanation" and not section.source_ids:
+                raise ModelSelectionError("Missing explanation source")
+            if section.type != "validation" and section.rule_ids:
+                raise ModelSelectionError("Unexpected rule labels")
+            if section.type != "api_contract" and section.generated_example_json is not None:
+                raise ModelSelectionError("Unexpected generated example")
             if any(source not in self.source_ids for source in section.source_ids):
-                raise EvidenceVerificationError("Model cites evidence outside its supplied context")
+                raise ModelSelectionError("Model cites evidence outside its supplied context")
             if section.document_id is not None and section.document_id not in self.document_sources:
-                raise EvidenceVerificationError(
+                raise ModelSelectionError(
                     "Model references an artifact outside its supplied context"
                 )
             if (
@@ -48,9 +56,7 @@ class EvidenceContext:
             if any(
                 rule not in self.rules.get(section.document_id, set()) for rule in section.rule_ids
             ):
-                raise EvidenceVerificationError(
-                    "Model selected a rule absent from its supplied context"
-                )
+                raise ModelSelectionError("Model selected a rule absent from its supplied context")
             if (
                 section.generated_example_json is not None
                 and section.document_id not in self.example_ids

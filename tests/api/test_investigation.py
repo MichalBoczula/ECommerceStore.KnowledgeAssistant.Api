@@ -180,3 +180,21 @@ def test_empty_snapshot_scope(service, caplog):
     assert answer.status == "partial"
     assert trace(caplog)["gaps"] == {"invoices": "absent"}
     assert [q.service for q in service.retriever.calls] == ["payments"]
+
+
+def test_investigation_discards_unverified_payment_answer(service, caplog):
+    from knowledge_assistant.domain.errors import ModelFormatError
+
+    original = service.planner.plan
+
+    def plan(question, documents):
+        if documents[0].source.service == "payments":
+            raise ModelFormatError("private")
+        return original(question, documents)
+
+    service.planner.plan = plan
+    answer = service.query(query())
+    assert answer.status == "partial"
+    assert {s.service for s in answer.sources} == {"invoices"}
+    assert trace(caplog)["gaps"]["payments"] == "unavailable"
+    assert any("unverified" in note for note in answer.limitations)

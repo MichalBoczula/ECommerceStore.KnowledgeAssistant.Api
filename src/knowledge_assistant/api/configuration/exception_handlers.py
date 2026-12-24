@@ -13,6 +13,7 @@ from knowledge_assistant.application.errors import (
     ResourceNotFoundError,
     SnapshotNotActiveError,
 )
+from knowledge_assistant.application.services.service_branch import failure_site
 from knowledge_assistant.domain.errors import (
     EvidenceVerificationError,
     ModelCompletionError,
@@ -170,7 +171,13 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception):
-        return problem(request, 500, "internal_error", "An unexpected error occurred.")
+        response = problem(request, 500, "internal_error", "An unexpected error occurred.")
+        logger.error(
+            "knowledge_unexpected trace_id=%s site=%s",
+            response.headers["X-Request-ID"],
+            failure_site(exc),
+        )
+        return response
 
     for error, handler in [
         (SnapshotNotActiveError, snapshot_error),
