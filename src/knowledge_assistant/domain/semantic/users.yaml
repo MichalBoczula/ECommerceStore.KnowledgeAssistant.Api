@@ -1,0 +1,12 @@
+customer:
+  en: [customer, customers, client, customer profile]
+  pl: [klient, klienta, profil klienta]
+company:
+  en: [company, companies, business profile]
+  pl: [firma, firmę, firmy, profil firmy]
+favorite:
+  en: [favorite, favorites, favourites, bookmark, bookmarks]
+  pl: [ulubione, ulubionych]
+admin:
+  en: [admin, administrator, admin profile]
+  pl: [administrator, administratora, konto administratora]
