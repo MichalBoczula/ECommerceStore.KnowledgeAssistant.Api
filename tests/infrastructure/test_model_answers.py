@@ -333,3 +333,73 @@ def test_shared_budget_bounds_actual_model_inputs_and_preserves_citations(demo):
     assert [item for item in answer.limitations if "shared evidence" in item] == [
         f"Products: the shared evidence budget excluded {50 - len(products)} retrieved documents."
     ]
+
+
+def test_status_is_not_downgraded_for_an_uncited_truncated_document(demo):
+    doc = next(d for d in demo.corpus.documents if d.kind == "scenario").model_copy(deep=True)
+    doc.content = "A documented scenario"
+    other = doc.model_copy(deep=True)
+    other.id = other.source.id = "long"
+    other.content = "x" * 5000
+    context = build_context("Which scenario?", [doc, other])
+    assert context.limited and not context.dropped_documents
+    plan = AnswerPlan(
+        status="answered",
+        limitations=[],
+        sections=[
+            PlanSection(
+                type="scenario",
+                title="Scenario",
+                text="",
+                document_id=doc.id,
+                source_ids=[],
+                rule_ids=[],
+                generated_example_json=None,
+            )
+        ],
+    )
+    checked = context.check(plan)
+    assert checked.status == "answered" and checked.limitations
+    plan.status = "partial"
+    assert context.check(plan).status == "partial"
+    plan.status = "answered"
+    plan.sections[0].document_id = other.id
+    assert context.check(plan).status == "partial"
+
+
+def test_compact_response_metadata_preserves_original_refs_and_bounds(demo):
+    doc = next(d for d in demo.corpus.documents if d.kind == "api_contract").model_copy(deep=True)
+    doc.payload["operation"] = {
+        "responses": {
+            "200": {
+                "description": "OK",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "properties": {"private": {}}}
+                    }
+                },
+            },
+            "404": {"description": "Missing"},
+            "x-hidden": {},
+        }
+    }
+    doc.payload["sourceOperation"] = {
+        "responses": {
+            "200": {
+                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Phone"}}}
+            }
+        }
+    }
+    row = build_context("Show response", [doc]).body["evidence"][0]
+    assert row["responseSummary"] == {
+        "200": {
+            "description": "OK",
+            "schemas": {"application/json": {"$ref": "#/components/schemas/Phone"}},
+        },
+        "404": {"description": "Missing"},
+    }
+    doc.payload["operation"]["responses"]["404"]["description"] = "📱" * 1000
+    row = build_context("Show response", [doc]).body["evidence"][0]
+    assert (
+        row["contentLimited"] and len(row["responseSummary"]["404"]["description"].encode()) <= 320
+    )

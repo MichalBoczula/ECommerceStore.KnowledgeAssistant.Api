@@ -3,7 +3,12 @@ from functools import cached_property
 from time import monotonic
 
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
-from knowledge_assistant.domain.errors import EvidenceVerificationError
+from knowledge_assistant.domain.errors import (
+    EvidenceVerificationError,
+    ModelFormatError,
+    ModelSelectionError,
+)
+from knowledge_assistant.domain.faq import faq_aliases, question_key
 from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
@@ -21,8 +26,8 @@ from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies
 from .evidence_catalog import requests_endpoint_matrix
-from .evidence_planner import plan_api_lookup
-from .query_planning import SearchTask, choose_operation
+from .evidence_planner import plan_api_lookup, recovered_contract
+from .query_planning import SearchTask, choose_operation, polish_question
 from .retrieval_routing import ScopedSearch, trace
 from .semantic_fallback import Interpreter, resolve_semantics
 from .structured_query import build_query_plan
@@ -107,7 +112,43 @@ class KnowledgeService:
             return docs
 
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
-            return self._answer(task, docs, follow, mapping)
+            try:
+                return self._answer(task, docs, follow, mapping)
+            except (ModelFormatError, ModelSelectionError) as error:
+                # A scope must have been selected independently of the rejected answer.
+                # Never guess from the top search hit or recover a cross-service branch.
+                if routing.route != "scoped" or self.planner.mode != "model":
+                    raise
+                selected = (follow.operation,) if follow and follow.operation else hints
+                key = question_key(body.question)
+                matches = {
+                    doc.id
+                    for doc in self.corpus.documents
+                    if doc.kind == "api_contract"
+                    and doc.source.service == task.service
+                    and doc.source.snapshot_id == body.snapshot_id
+                    and any(question_key(alias) == key for alias in faq_aliases(doc).values())
+                }
+                matches.update(doc.id for doc in selected)
+                if len(matches) != 1:
+                    raise
+                operation = self._pinned.get(matches.pop())
+                if not operation or operation not in docs or operation.kind != "api_contract":
+                    raise
+                trace("contract_recovery", task.service, reason=type(error).__name__)
+                verified = recovered_contract(operation, polish_question(body.question))
+                verified = add_allure_examples(
+                    task.retrieval(), docs, verified, operation_lookup=False
+                )
+                answer = assemble(
+                    task.retrieval(),
+                    docs,
+                    verified,
+                    "evidence",
+                    self.retriever.mode,
+                    self.corpus.is_demo,
+                )
+                return review_local(answer, docs, task.original.question)
 
         started = monotonic()
         routing = build_query_plan(body, self.corpus, self.operations, follow)
@@ -217,7 +258,7 @@ class KnowledgeService:
         answer_mode = self.planner.mode
         lookup = (
             None
-            if follow and follow.kind != "response"
+            if follow and follow.kind not in {"request", "response", "validation"}
             else plan_api_lookup(body.question, documents, limit)
         )
         if follow and follow.kind == "tests":

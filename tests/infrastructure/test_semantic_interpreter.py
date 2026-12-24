@@ -108,3 +108,54 @@ def test_clarify_and_select_without_reinterpreting(demo):
         chosen = api.post("/api/v1/query", json=query).json()
         assert chosen["sections"][0]["sourceIds"] == ["second"]
     assert len(client.interpretations) == 1 and not client.answers
+
+
+@pytest.mark.parametrize("failure", ["format", "selection"])
+def test_scoped_recovery_and_followups_use_only_the_pinned_contract(demo, failure):
+    class Reject(Client):
+        def create(self, **kwargs):
+            result = super().create(**kwargs)
+            if self.answers:
+                if failure == "format":
+                    result.output_text = "private malformed output"
+                else:
+                    plan = json.loads(result.output_text)
+                    plan["sections"][0]["documentId"] = "D999"
+                    result.output_text = json.dumps(plan)
+            return result
+
+    client = Reject(reply())
+    corpus = demo.corpus.model_copy(deep=True)
+    policy = next(d for d in corpus.documents if d.kind == "validation")
+    policy.payload["operationIds"] = ["createMobilePhone"]
+    with TestClient(app(corpus, client)) as api:
+
+        def post(q, **extra):
+            return api.post(
+                "/api/v1/query",
+                json=dict(question=q, service="products", snapshotId="demo-v1", **extra),
+            )
+
+        response = post("Where could I put a fresh mobile phone?")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["answerMode"] == "evidence" and data["status"] == "partial"
+        assert "private" not in response.text and "D999" not in response.text
+        assert data["sections"][0]["operationId"] == "createMobilePhone"
+        assert len(data["sources"]) == 1
+        context = data["conversation"]
+        assert context["operationSourceIds"] == [data["sources"][0]["id"]]
+        for q in ["Show me the request body", "Pokaż reguły walidacji", "Show me the response"]:
+            answer = post(q, conversation=context).json()
+            assert answer["answerMode"] == "evidence"
+            assert any(s.get("operationId") == "createMobilePhone" for s in answer["sections"])
+            if "walidacji" in q:
+                validation = next(s for s in answer["sections"] if s["type"] == "validation")
+                assert validation["rules"] and validation["sourceIds"] == [policy.source.id]
+            assert answer["conversation"]["topic"] == context["topic"]
+            context = answer["conversation"]
+        assert len(client.answers) == 2
+        assert (
+            post("Show me the request", conversation={**context, "snapshotId": "old"}).status_code
+            == 409
+        )

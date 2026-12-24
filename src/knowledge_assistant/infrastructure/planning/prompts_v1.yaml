@@ -36,6 +36,8 @@ validation: >-
   Never write rule text. A published_only or unspecified policy is catalog metadata.
   A referenced policy establishes a documentation link, not proof of enforcement.
 example: >-
+  responseSummary lists documented HTTP outcomes and compact schema hints.
+  It does not establish observed behavior or complete DTO fields.
   Only supply generatedExampleJson for an explicitly requested JSON request example
   with no documented example and completeRequestSchemaAvailable true. Use raw JSON,
   all required properties, correct wire types, enums, requestSchema and referenceSchemas.

@@ -68,6 +68,38 @@ def empty_body(question: str, requested: Intent) -> dict:
     }
 
 
+def _response_summary(payload: dict) -> tuple[dict, bool]:
+    """Keep HTTP outcomes and DTO references without copying expanded response schemas."""
+    result = {}
+    limited = False
+    operation = payload.get("operation", {})
+    original = payload.get("sourceOperation", {}).get("responses", {})
+    for code, response in operation.get("responses", {}).items():
+        if not isinstance(response, dict) or str(code).startswith("x-"):
+            continue
+        description = response.get("description") or ""
+        row = {"description": snippet(description, 320)}
+        limited |= row["description"] != description
+        raw = original.get(code, {}).get("content", {})
+        for media, value in response.get("content", {}).items():
+            schema = raw.get(media, {}).get("schema", value.get("schema"))
+            if not isinstance(schema, dict):
+                continue
+            compact = {key: schema[key] for key in ("type", "$ref") if key in schema}
+            items = schema.get("items")
+            if isinstance(items, dict) and "$ref" in items:
+                compact["items"] = {"$ref": items["$ref"]}
+            if compact:
+                row.setdefault("schemas", {})[media] = compact
+        if len(encoded({**result, code: row})) > 2400:
+            limited = True
+            row = {}
+        if len(encoded({**result, code: row})) > 2400:
+            break
+        result[code] = row
+    return result, limited
+
+
 def project(doc: Document) -> dict:
     entry = {
         "documentId": doc.id,
@@ -105,12 +137,33 @@ def project(doc: Document) -> dict:
         )
         entry["hasDocumentedExample"] = documented_example(doc.payload)
         schema = schema_context(doc.payload)
-        if schema is not None and len(encoded({**entry, **schema})) <= MAX_DOCUMENT_BYTES:
+        if (
+            schema is not None
+            and len(
+                encoded(
+                    {
+                        **entry,
+                        **schema,
+                        "completeRequestSchemaAvailable": True,
+                        "contentLimited": False,
+                    }
+                )
+            )
+            <= MAX_DOCUMENT_BYTES
+        ):
             entry.update(schema)
             entry["completeRequestSchemaAvailable"] = True
         else:
             entry["completeRequestSchemaAvailable"] = False
             limited = True
+        outcomes, trimmed = _response_summary(doc.payload)
+        if outcomes:
+            candidate = {**entry, "responseSummary": outcomes, "contentLimited": False}
+            if len(encoded(candidate)) <= MAX_DOCUMENT_BYTES:
+                entry["responseSummary"] = outcomes
+            else:
+                trimmed = True
+        limited |= trimmed
     else:
         entry["content"] = snippet(doc.content, 3500)
         limited = limited or len(doc.content.encode()) > 3500

@@ -280,3 +280,36 @@ for the two-service investigation with an invoice retry went from 367 to
 325 ms. Status and ordered source IDs matched in both fixtures. These
 synthetic measurements isolate scheduling effects. CI checks concurrency
 with barriers so it does not depend on runner speed.
+
+## KA-28 scoped answers and conversation replay
+
+KA-27 used independent questions. Of 596 partial answers, 504 mentioned
+a restricted model context and 15 listed that as their only limitation.
+These counts cannot determine whether the user had enough information.
+Keep the single-turn measurements separate from the conversation replay.
+
+* A truncated, uncited row alone no longer downgrades an otherwise complete
+  model plan. The notice remains visible. Dropped documents, truncation of
+  a cited source, other reported gaps and model-declared partial status
+  retain the conservative behavior.
+* The compact OpenAPI response summary includes documented status codes,
+  short descriptions and schema hints. Only execution evidence can establish
+  what actually happened. The full contract still comes from the snapshot.
+* When a scoped plan fails format or reference verification, discard it.
+  A unique operation from a resolved follow-up, validated interpreter
+  selection or exact FAQ alias must also be present in retrieved evidence.
+  Return its locally assembled partial contract with a limitation and
+  evidence mode. Never recover from a refusal, incomplete generation,
+  inconsistent scope or assembly failure through this path.
+
+After deployment, replay PROD-FAQ-11-typo, PROD-FAQ-18-casual,
+INV-FAQ-07-polish, INV-FAQ-08-casual and INV-FAQ-10-polish. Only the
+fourth returned 503 twice in KA-27. The original exception types are
+unknown. Use the trace ID to distinguish verification stages. Count
+contract-only recoveries separately from direct answers.
+
+Pass the returned conversation into each next query. Try “Show me the
+request body”, “Pokaż reguły walidacji” and “Show me the response”.
+Verify operation continuity, linked rules, snapshot and source identities.
+Check ambiguous choices and a snapshot change separately. Do not count
+a previous answer as evidence.
