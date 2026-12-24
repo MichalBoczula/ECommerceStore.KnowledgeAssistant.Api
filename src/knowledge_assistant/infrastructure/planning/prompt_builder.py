@@ -25,6 +25,11 @@ def build_prompt(mapping: AnswerMapping, kinds: set[str], *, foundry: bool) -> s
         parts.append("Requested topics: " + ", ".join(sections) + ".")
     if mapping.cross_service and mapping.profile != Profile.CROSS_SERVICE:
         parts.append(_TEMPLATES["profiles"][Profile.CROSS_SERVICE])
+    if mapping.cross_service:
+        parts.append(
+            "Group related facts with the same citations in one concise explanation. "
+            "Preserve requested details. Avoid repeating rendered artifacts or other scopes."
+        )
     if "validation" in kinds:
         parts.append(_TEMPLATES["validation"])
     if "api_contract" in kinds:

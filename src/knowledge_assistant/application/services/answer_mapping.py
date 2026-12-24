@@ -24,6 +24,7 @@ class AnswerMapping:
     profile: Profile
     sections: tuple[str, ...]
     cross_service: bool
+    model_deadline: float | None = None
 
 
 def map_answer(question: str, plan: QueryPlan | None = None) -> AnswerMapping:

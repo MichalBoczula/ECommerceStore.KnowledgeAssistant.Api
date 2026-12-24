@@ -1,4 +1,6 @@
+from dataclasses import replace
 from functools import cached_property
+from time import monotonic
 
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import EvidenceVerificationError
@@ -107,6 +109,7 @@ class KnowledgeService:
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
             return self._answer(task, docs, follow, mapping)
 
+        started = monotonic()
         routing = build_query_plan(body, self.corpus, self.operations, follow)
         mapping = map_answer(body.question, routing)
         hints = ()
@@ -119,6 +122,9 @@ class KnowledgeService:
                 routing, mapping, self.operations, self.corpus.documents, self.planner
             )
             routing, mapping, hints = resolution.plan, resolution.mapping, resolution.hints
+        if routing.route in ("investigate", "cross_service"):
+            # Share one model window across all scopes and passes, including interpretation.
+            mapping = replace(mapping, model_deadline=started + 45.0)
         if routing.route in ("exact", "operation", "clarify"):
             matches = list(routing.candidates)
             choice = choose_operation(body, matches, self.retriever.mode, self.corpus.is_demo)

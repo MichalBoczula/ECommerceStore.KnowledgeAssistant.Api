@@ -473,3 +473,40 @@ def test_no_verified_sibling_preserves_verification_error(demo):
         response = client.post("/api/v1/query", json=query().model_dump(by_alias=True))
     assert response.status_code == 503
     assert response.json()["code"] == "answer_verification_failed"
+
+
+def test_parallel_replacement_plans_preserve_scope_order(demo, caplog):
+    from threading import Barrier
+
+    caplog.set_level("INFO", logger="knowledge_assistant.application.services.service_branch")
+    corpus = corpus_for(demo)
+    for doc in list(corpus.documents):
+        extra = doc.model_copy(deep=True)
+        extra.id += "-fresh"
+        extra.source.id += "-fresh"
+        corpus.documents.append(extra)
+
+    barrier = Barrier(3, timeout=3)
+
+    class Search:
+        mode = "azure_hybrid"
+
+        def search(self, body, limit):
+            retry = body.question.startswith(body.service + " ")
+            return [
+                d
+                for d in corpus.documents
+                if d.source.service == body.service and d.id.endswith("-fresh") == retry
+            ]
+
+    class Planner(EvidencePlanner):
+        def plan(self, question, documents):
+            if not documents[0].id.endswith("-fresh"):
+                return super().plan("astronomy", documents)
+            barrier.wait()
+            return super().plan("checkout", documents)
+
+    answer = KnowledgeService(corpus, Search(), Planner()).query(query())
+    assert [s.id for s in answer.sources] == [f"src-{name}-fresh" for name in SERVICES]
+    assert caplog.text.count(f"knowledge_branch_timing request_id={answer.request_id}") == 3
+    assert QUESTION not in caplog.text

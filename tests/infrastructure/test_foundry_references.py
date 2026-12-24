@@ -138,3 +138,43 @@ def test_local_labels_cannot_cross_rules_or_cite_an_omitted_scenario():
     )
     with pytest.raises(ModelSelectionError):
         refs.restore(plan)
+
+
+@pytest.mark.parametrize("elapsed,expected", [(5, [45, 40]), (39, [45]), (46, [45])])
+def test_foundry_retry_shares_model_deadline(demo, monkeypatch, elapsed, expected):
+    from knowledge_assistant.application.errors import DependencyUnavailableError
+    from knowledge_assistant.application.services.answer_mapping import AnswerMapping, Profile
+    from knowledge_assistant.domain.errors import ModelFormatError
+    from knowledge_assistant.infrastructure.planning import model_planner
+
+    now = 100
+    monkeypatch.setattr(model_planner, "monotonic", lambda: now)
+    timeouts = []
+
+    def with_options(*, timeout, max_retries):
+        assert max_retries == 0
+        timeouts.append(timeout)
+        return client
+
+    def create(**kwargs):
+        nonlocal now
+        now += elapsed
+        return SimpleNamespace(status="completed", output=[], output_text="bad json")
+
+    client = SimpleNamespace(with_options=with_options, responses=SimpleNamespace(create=create))
+    planner = ModelPlanner(
+        Settings(
+            generation_mode="foundry",
+            foundry_project_endpoint="https://foundry-dev.services.ai.azure.com/api/projects/store-dev",
+            foundry_agent_name="ecommerce-knowledge-assistant",
+        ),
+        client=client,
+    )
+    mapping = AnswerMapping(Profile.CROSS_SERVICE, (), True, model_deadline=145)
+    docs = [d for d in demo.corpus.documents if d.kind == "flow"]
+    with pytest.raises(ModelFormatError):
+        planner.plan_with_profile("Explain checkout", docs, mapping)
+    now = 146
+    with pytest.raises(DependencyUnavailableError):
+        planner.plan_with_profile("Explain checkout", docs, mapping)
+    assert timeouts == expected

@@ -305,7 +305,15 @@ def test_shared_budget_bounds_actual_model_inputs_and_preserves_citations(demo):
         )
         return response(AnswerPlan(status="answered", sections=[section], limitations=[]))
 
-    service = KnowledgeService(corpus, Retriever(), planner(parse), max_candidates=50)
+    model = planner(parse)
+    options = []
+
+    def scoped_client(**kwargs):
+        options.append(kwargs)
+        return model.client
+
+    model.client.with_options = scoped_client
+    service = KnowledgeService(corpus, Retriever(), model, max_candidates=50)
     answer = service.query(
         Query(
             question="Compare checkout in Orders, Products and Payments",
@@ -314,6 +322,8 @@ def test_shared_budget_bounds_actual_model_inputs_and_preserves_citations(demo):
         )
     )
     assert len(calls) == 3
+    assert len(options) == 3
+    assert all(o["max_retries"] == 0 and 0 < o["timeout"] <= 45 for o in options)
     assert 58_000 < sum(len(call.encode()) for call in calls) <= MAX_INPUT_BYTES
     products = [
         e for call in calls for e in json.loads(call)["evidence"] if e["service"] == "products"
