@@ -1,0 +1,44 @@
+# KA-17 • Semantic dictionary
+
+The API loads six version-controlled YAML files from
+`src/knowledge_assistant/domain/semantic/` once per worker. The wheel includes all six.
+Edit the appropriate file, run the tests and deploy the API. Vocabulary changes alone
+require no search index or embedding updates.
+
+- `actions.yaml` describes verbs. The keys follow the operation action vocabulary.
+- `intents.yaml` provides independent answer topics for later interpretation.
+- `products.yaml`, `users.yaml`, `invoices.yaml` and `payments.yaml` own entity phrases.
+  Orders and shopping carts belong to the invoices catalog.
+
+Each concept has nonempty `en` and `pl` lists. Use a single snake_case key for each
+concept. Add aliases to the existing lists. For a new operation, first publish its
+OpenAPI contract. The dictionary contains no routes, methods or evidence IDs.
+
+## Runtime scope
+
+For a simple action and a complete entity phrase, contract lookup tries the
+canonical action and resource words against the service's supplied contracts.
+For example, “How can I add new mobile phone?” and “Jak dodać nowy telefon?”
+can use the same documented operation. “New” qualifies an explicit create action.
+“Save” has two meanings. The dictionary leaves both available and the shortcut
+does not choose between them. The original matcher handles qualified questions
+such as “get an invoice by order ID”. An explicit HTTP route retains precedence.
+An ambiguous operation may still produce multiple candidate contracts.
+
+`dictionary.lookup(kind, phrase)` uses a hash index after Unicode NFC normalization,
+case folding and word splitting. `dictionary.scan(kind, text)` prefers the longest
+phrase at each position and retains ties. This distinguishes “top mobile phones”
+from “mobile phones”. Lookup has expected constant index access after tokenization.
+Scanning is linear in input length for a fixed maximum phrase length. Contract
+matching still examines candidate documents.
+
+The topic index is available for later planning. This release does not change
+answer profiles, rewrite free-form follow-ups or introduce fuzzy matching.
+The existing model and evidence checks still apply outside direct lookups.
+
+## Checks
+
+Run `uv run pytest -q tests/domain/test_semantic_dictionary.py
+tests/application/test_semantic_lookup.py tests/api/test_semantic_lookup_http.py`.
+Exercise competing operations, missing services, ambiguous verbs and real response
+source IDs when extending the dictionary.

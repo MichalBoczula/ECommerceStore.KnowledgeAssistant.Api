@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from knowledge_assistant.domain.api_operations import operation_actions
 from knowledge_assistant.domain.models import Document
+from knowledge_assistant.domain.semantic import dictionary
 from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 
 from ..contracts import Rule
@@ -21,8 +22,9 @@ ENDPOINT_MATRIX = re.compile(
     re.IGNORECASE,
 )
 ACTION_QUESTION = re.compile(
-    r"(?:(?:how (?:to|do i|can i)|(?:which|what) (?:api )?endpoint (?:do i use )?to) )?"
-    r"(?P<verb>[a-z]+) (?P<target>.+)",
+    r"(?:(?:how (?:to|do i|can i(?: to)?)|jak(?: mogę)?|"
+    r"(?:which|what) (?:api )?endpoint (?:do i use )?to) )?"
+    r"(?P<command>[^\W\d_]+ .+)",
     re.IGNORECASE,
 )
 MODEL_QUESTION_TERMS = {
@@ -88,9 +90,34 @@ def _action_contracts(question: str, candidates: list[Document]) -> list[Documen
     match = ACTION_QUESTION.fullmatch(question)
     if not match:
         return []
-    verb = match["verb"].casefold()
+    command = match["command"]
+    verb, _, target = command.partition(" ")
+    actions, phrase = dictionary.action_prefix(command)
+    if len(actions) != 1:
+        return _matching_operations(verb.casefold(), target, candidates)
+
+    action = next(iter(actions)).name
+    phrase = re.sub(r"^(?:an?|the) ", "", phrase, flags=re.I)
+    if action == "create":
+        phrase = re.sub(r"^(?:new|nowy|nową|nowego) ", "", phrase, flags=re.I)
+    # Only expand whole entities. Preserve qualifiers like "by order ID" in
+    # the existing operation matcher when the phrase is more specific.
+    entities = dictionary.lookup("entity", phrase)
+    if len(entities) == 1:
+        entity = next(iter(entities))
+        scoped = [doc for doc in candidates if doc.source.service == entity.service]
+        if scoped:
+            name = entity.name.replace("_", " ")
+            hits = _matching_operations(action, name, scoped)
+            if hits:
+                return hits
+            candidates = scoped
+    return _matching_operations(verb.casefold(), target, candidates)
+
+
+def _matching_operations(verb: str, target: str, candidates: list[Document]) -> list[Document]:
     terms = _resource_terms(
-        tokens(match["target"])
+        tokens(target)
         - FORMAT_TERMS
         - {"all", "api", "by", "endpoint", "endpoints", "method", "operation", "route"}
     )

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Versioned LiveDocs retrieval and structured developer answers"
 requires-python = ">=3.12"
 dependencies = [
+  "pyyaml>=6,<7",
   "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic-settings>=2.8,<3",
   "azure-search-documents>=11.6,<12", "azure-identity>=1.21,<2",
   "azure-storage-blob>=12.25,<13", "openai>=2,<3", "gherkin-official>=32,<40",

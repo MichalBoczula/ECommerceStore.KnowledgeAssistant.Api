@@ -1,0 +1,15 @@
+order:
+  en: [order, orders, purchase order]
+  pl: [zamówienie, zamówienia, zamówień]
+shopping_cart:
+  en: [shopping cart, cart, basket]
+  pl: [koszyk, koszyka, koszyku]
+invoice:
+  en: [invoice, invoices]
+  pl: [faktura, fakturę, faktury, faktur]
+billing_profile:
+  en: [billing profile, client data version]
+  pl: [dane do faktury, profil rozliczeniowy]
+invoice_pdf:
+  en: [invoice pdf]
+  pl: [pdf faktury]

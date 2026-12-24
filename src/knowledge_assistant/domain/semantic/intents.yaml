@@ -1,0 +1,27 @@
+contract:
+  en: [contract, endpoint, api contract, route, schema]
+  pl: [kontrakt, kontrakt api, schemat, ścieżka]
+request:
+  en: [request, request body, payload]
+  pl: [żądanie, treść żądania, ciało żądania]
+response:
+  en: [response, response body, status codes]
+  pl: [odpowiedź, odpowiedzi, treść odpowiedzi, kody odpowiedzi]
+validation:
+  en: [validation, validation rules, constraints, required fields]
+  pl: [walidacja, reguły walidacji, wymagane pola, ograniczenia]
+flow:
+  en: [flow, business flow, process, business process]
+  pl: [proces, proces biznesowy, przebieg]
+dependencies:
+  en: [dependencies, depends on, calls, downstream]
+  pl: [zależności, wywołuje, korzysta z]
+errors:
+  en: [errors, failure, what can go wrong, edge cases]
+  pl: [błędy, niepowodzenie, co może pójść nie tak, przypadki brzegowe]
+scenarios:
+  en: [bdd, gherkin, scenarios, test cases]
+  pl: [scenariusze, przypadki testowe]
+executions:
+  en: [allure, test results, last execution]
+  pl: [wyniki testów, ostatnie wykonanie]

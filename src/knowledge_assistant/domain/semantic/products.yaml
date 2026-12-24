@@ -1,0 +1,12 @@
+mobile_phone:
+  en: [mobile phone, mobile phones, phone, phones, smartphone, smartphones, handset, handsets, cellphone, cell phone]
+  pl: [telefon, telefonu, telefony, telefon komórkowy, smartfon, smartfony, komórka]
+mobile_phone_history:
+  en: [mobile phone history, phone history, handset revisions, phone revisions]
+  pl: [historia telefonu, wersje telefonu]
+top_phones:
+  en: [top phones, top mobile phones]
+  pl: [najlepsze telefony, ranking telefonów]
+product:
+  en: [product, products]
+  pl: [produkt, produkty, produktu]
