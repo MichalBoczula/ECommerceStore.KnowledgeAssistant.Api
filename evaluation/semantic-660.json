@@ -1,0 +1,2212 @@
+[
+  {
+    "id": "PROD-FAQ-01",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "I need to add a handset to the catalog. What HTTP method and path should I call?",
+      "casual": "What do I call to add a phone to the catalog?",
+      "grammar": "How can i add new mobile phone?",
+      "typo": "I need to add a hadnset to the catalog. What HTTP method and path should I call?",
+      "polish": "Jak dodać nowy telefon do katalogu? Podaj metodę i ścieżkę.",
+      "technical": "create handset HTTP method + path"
+    },
+    "qualifiers": [
+      "add",
+      "create",
+      "dodać"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-02",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Which JSON properties must be present when I submit a new handset?",
+      "casual": "What has to go in the JSON for a new phone?",
+      "grammar": "New phone JSON what properties is needed?",
+      "typo": "Which JSON properties must be present when I submit a new hadnset?",
+      "polish": "Które pola JSON są wymagane dla nowego telefonu?",
+      "technical": "create handset required JSON fields"
+    },
+    "qualifiers": [
+      "json"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-03",
+    "services": [
+      "products"
+    ],
+    "concept": "validation",
+    "questions": {
+      "english": "Would a display name or brand made entirely of spaces pass validation?",
+      "casual": "Will validation accept spaces for the name or brand?",
+      "grammar": "Validation accept name or brand only spaces?",
+      "typo": "Would a display name or brand made entirely of spaces pass vaildation?",
+      "polish": "Czy walidacja odrzuci nazwę lub markę z samych spacji?",
+      "technical": "validation whitespace-only name / brand"
+    },
+    "qualifiers": [
+      "spaces",
+      "spacji",
+      "whitespace"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-04",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Can I leave the processor or graphics processor empty when saving a handset?",
+      "casual": "Can I skip the CPU or GPU on a new phone?",
+      "grammar": "Can handset have processor or GPU empty when save?",
+      "typo": "Can I leave the processor or graphics processor empty when saving a hadnset?",
+      "polish": "Czy przy zapisie telefonu można pominąć CPU lub GPU?",
+      "technical": "handset save empty CPU/GPU"
+    },
+    "qualifiers": [
+      "processor",
+      "cpu",
+      "gpu"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-05",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Can the catalog save a phone that costs nothing?",
+      "casual": "Can I put a free phone in the catalog?",
+      "grammar": "Phone price zero can save it?",
+      "typo": "Can the caatlog save a phone that costs nothing?",
+      "polish": "Czy mogę zapisać telefon za zero złotych?",
+      "technical": "phone creation price=0"
+    },
+    "qualifiers": [
+      "nothing",
+      "free",
+      "zero",
+      "price=0"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-06",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Which list call lets me cap the catalog response at fifteen handsets?",
+      "casual": "How do I get just 15 phones?",
+      "grammar": "How get list only 15 handsets?",
+      "typo": "Which list call lets me cap the catalog repsonse at fifteen handsets?",
+      "polish": "Jak pobrać najwyżej 15 telefonów?",
+      "technical": "list phones limit 15"
+    },
+    "qualifiers": [
+      "fifteen",
+      "15"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-07",
+    "services": [
+      "products"
+    ],
+    "concept": "catalog",
+    "questions": {
+      "english": "What determines the order of items in the regular catalog listing?",
+      "casual": "What's the default sort in the catalog?",
+      "grammar": "How catalog items is ordered normally?",
+      "typo": "What determines the order of items in the regular caatlog listing?",
+      "polish": "Jak sortowany jest zwykły katalog?",
+      "technical": "catalog default sort"
+    },
+    "qualifiers": [
+      "order",
+      "sort"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-08",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "I have a handset ID. Where do I fetch its full record?",
+      "casual": "Got a phone ID. How do I pull up the details?",
+      "grammar": "How can I to get a mobile phone by ID?",
+      "typo": "I have a hadnset ID. Where do I fetch its full record?",
+      "polish": "Jak odczytać szczegóły telefonu po ID?",
+      "technical": "handset details by ID"
+    },
+    "qualifiers": [
+      "id"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-09",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Does the single-device lookup still return a deactivated handset?",
+      "casual": "Can I still fetch an inactive phone by ID?",
+      "grammar": "Deactivated phone still return by ID?",
+      "typo": "Does the single-device lookup still return a deactivated hadnset?",
+      "polish": "Czy odczyt po ID zwróci nieaktywny telefon?",
+      "technical": "phone lookup inactive by ID"
+    },
+    "qualifiers": [
+      "deactivat",
+      "inactiv",
+      "nieaktywn"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-10",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "What method and request body should I use for a batch of handset identifiers?",
+      "casual": "I've got a bunch of phone IDs. What method and body do I use?",
+      "grammar": "Batch handset IDs what method and body needs?",
+      "typo": "What method and reuqest body should I use for a batch of handset identifiers?",
+      "polish": "Jaka metoda i treść żądania pobierze wiele telefonów po ID?",
+      "technical": "batch handset IDs method + request body"
+    },
+    "qualifiers": [
+      "batch",
+      "bunch",
+      "wiele"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-11",
+    "services": [
+      "products"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "If my batch contains a deactivated handset, will it appear in the results?",
+      "casual": "Will a disabled phone show up in a bulk lookup?",
+      "grammar": "Batch return inactive phone too?",
+      "typo": "If my batch contains a deactivated hadnset, will it appear in the results?",
+      "polish": "Czy zbiorcze pobranie zwraca też wyłączony telefon?",
+      "technical": "batch phones inactive inclusion"
+    },
+    "qualifiers": [
+      "deactivat",
+      "disabled",
+      "inactive",
+      "wyłączony"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-12",
+    "services": [
+      "products"
+    ],
+    "concept": "price",
+    "questions": {
+      "english": "Which route takes a brand and lower and upper price bounds in the same request?",
+      "casual": "Where can I filter by brand and a price range together?",
+      "grammar": "Which route take brand and both price limits?",
+      "typo": "Which route takes a brand and lower and upper price bounds in the same reuqest?",
+      "polish": "Która ścieżka przyjmuje markę i oba ograniczenia ceny?",
+      "technical": "brand + min/max price filter endpoint"
+    },
+    "qualifiers": [
+      "brand",
+      "markę"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-13",
+    "services": [
+      "products"
+    ],
+    "concept": "price",
+    "questions": {
+      "english": "Will filtering work with a negative price bound or an upper bound below the lower one?",
+      "casual": "What if the price is negative or the max is below the min?",
+      "grammar": "Price filter work when min negative or max smaller?",
+      "typo": "Will filtering work with a negative prcie bound or an upper bound below the lower one?",
+      "polish": "Czy filtr ceny dopuści ujemny próg albo maksimum niższe od minimum?",
+      "technical": "price bounds min<0 or max<min"
+    },
+    "qualifiers": [
+      "negative",
+      "ujemny",
+      "min<0"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-14",
+    "services": [
+      "products"
+    ],
+    "concept": "revision",
+    "questions": {
+      "english": "Which paging inputs do I send when loading older revisions of a handset?",
+      "casual": "How do I page through old phone revisions?",
+      "grammar": "What paging params need for handset revisions?",
+      "typo": "Which paging inputs do I send when loading older reivsions of a handset?",
+      "polish": "Które parametry stronicują historię wersji telefonu?",
+      "technical": "handset revisions pagination inputs"
+    },
+    "qualifiers": [
+      "pag",
+      "stronic"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-15",
+    "services": [
+      "products"
+    ],
+    "concept": "revision",
+    "questions": {
+      "english": "If two revisions have the same change time, what breaks the sorting tie?",
+      "casual": "Two revisions have the same timestamp. Which comes first?",
+      "grammar": "Same change time two revisions how sort them?",
+      "typo": "If two reivsions have the same change time, what breaks the sorting tie?",
+      "polish": "Co ustala kolejność wersji telefonu przy tym samym czasie zmiany?",
+      "technical": "revisions timestamp tie breaker"
+    },
+    "qualifiers": [
+      "time",
+      "czas"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-16",
+    "services": [
+      "products"
+    ],
+    "concept": "top_phones",
+    "questions": {
+      "english": "What decides which three devices come back from the top phones route?",
+      "casual": "How do they pick the three top phones?",
+      "grammar": "Top phones what decide which three show?",
+      "typo": "What decides which three deivces come back from the top phones route?",
+      "polish": "Jak ranking telefonów wybiera trzy urządzenia?",
+      "technical": "top phones selection criteria 3"
+    },
+    "qualifiers": [
+      "three",
+      "trzy",
+      "3"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-17",
+    "services": [
+      "products"
+    ],
+    "concept": "update",
+    "questions": {
+      "english": "I have a device ID and new details. Which method and URL save the changes?",
+      "casual": "Which URL and verb do I use to save edits to a device by ID?",
+      "grammar": "What method URL to update device with ID?",
+      "typo": "I have a deivce ID and new details. Which method and URL save the changes?",
+      "polish": "Jak zmienić dane telefonu po ID? Jaka metoda i URL?",
+      "technical": "update handset by ID method + URL"
+    },
+    "qualifiers": [
+      "url"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-18",
+    "services": [
+      "products"
+    ],
+    "concept": "update",
+    "questions": {
+      "english": "Does saving exactly the same phone details count as a successful update?",
+      "casual": "Does an update work if nothing changed?",
+      "grammar": "Phone update same data is success?",
+      "typo": "Does saving exactly the same phone details count as a successful upadte?",
+      "polish": "Czy aktualizacja telefonu bez zmian kończy się sukcesem?",
+      "technical": "phone update identical payload"
+    },
+    "qualifiers": [
+      "same",
+      "nothing changed",
+      "bez zmian",
+      "identical"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-19",
+    "services": [
+      "products"
+    ],
+    "concept": "delete",
+    "questions": {
+      "english": "How does the delete operation represent a removed handset in storage?",
+      "casual": "When I delete a phone what's left in storage?",
+      "grammar": "How delete handset stored in DB?",
+      "typo": "How does the delete operation represent a removed hadnset in storage?",
+      "polish": "Jak usunięcie telefonu jest zapisane w bazie?",
+      "technical": "delete handset persistence"
+    },
+    "qualifiers": [
+      "storage",
+      "stored",
+      "bazie",
+      "persistence"
+    ]
+  },
+  {
+    "id": "PROD-FAQ-20",
+    "services": [
+      "products"
+    ],
+    "concept": "delete",
+    "questions": {
+      "english": "How does the API handle a repeat delete for an already inactive phone?",
+      "casual": "What happens if I delete the same inactive phone again?",
+      "grammar": "Delete phone already inactive again what return?",
+      "typo": "How does the API handle a repeat deelte for an already inactive phone?",
+      "polish": "Co zwróci ponowne usunięcie nieaktywnego telefonu?",
+      "technical": "repeat delete inactive phone"
+    },
+    "qualifiers": [
+      "repeat",
+      "again",
+      "ponowne"
+    ]
+  },
+  {
+    "id": "USER-FAQ-01",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "Where should the application submit a new customer registration to the Users API?",
+      "casual": "Where do I sign a new customer up?",
+      "grammar": "What URL can register new customer Users?",
+      "typo": "Where should the application submit a new customer reigstration to the Users API?",
+      "polish": "Gdzie zarejestrować nowego klienta w Users?",
+      "technical": "customer registration endpoint"
+    },
+    "qualifiers": [
+      "registration",
+      "register",
+      "sign",
+      "zarejestrować"
+    ]
+  },
+  {
+    "id": "USER-FAQ-02",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "Which members does a minimal customer registration payload need to include?",
+      "casual": "What's the bare minimum to register a customer?",
+      "grammar": "Which minimal fields customer registration need?",
+      "typo": "Which members does a minimal customer reigstration payload need to include?",
+      "polish": "Jakie dane są niezbędne do rejestracji klienta?",
+      "technical": "customer registration minimal payload"
+    },
+    "qualifiers": [
+      "minimal",
+      "minimum",
+      "niezbędne"
+    ]
+  },
+  {
+    "id": "USER-FAQ-03",
+    "services": [
+      "users"
+    ],
+    "concept": "company",
+    "questions": {
+      "english": "What does the API do if the companies collection is omitted or set to null at registration?",
+      "casual": "Can I leave companies out or send null on signup?",
+      "grammar": "Registration companies missing or null what happens?",
+      "typo": "What does the API do if the companies collection is omitted or set to null at reigstration?",
+      "polish": "Co się stanie przy rejestracji, gdy lista firm jest pominięta albo null?",
+      "technical": "registration companies omitted vs null"
+    },
+    "qualifiers": [
+      "companies",
+      "firm"
+    ]
+  },
+  {
+    "id": "USER-FAQ-04",
+    "services": [
+      "users"
+    ],
+    "concept": "registration",
+    "questions": {
+      "english": "How does registration respond when the request includes individual: null?",
+      "casual": "What if I send individual as null during registration?",
+      "grammar": "Registration individual null what return?",
+      "typo": "How does reigstration respond when the request includes individual: null?",
+      "polish": "Co zwróci rejestracja dla individual: null?",
+      "technical": "registration individual=null response"
+    },
+    "qualifiers": [
+      "null"
+    ]
+  },
+  {
+    "id": "USER-FAQ-05",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "Which address members must be present in the individual profile when I create a customer?",
+      "casual": "Which address fields can't I skip for a new customer?",
+      "grammar": "New customer individual address what fields required?",
+      "typo": "Which address members must be present in the individual profile when I create a cutsomer?",
+      "polish": "Które pola adresu osoby są wymagane przy tworzeniu klienta?",
+      "technical": "customer creation individual address required fields"
+    },
+    "qualifiers": [
+      "address",
+      "adres"
+    ]
+  },
+  {
+    "id": "USER-FAQ-06",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "I have the identity provider’s account reference. Which Users operation returns the customer profile?",
+      "casual": "How do I find the customer with their identity provider ID?",
+      "grammar": "Which Users call return customer by external ID?",
+      "typo": "I have the identity provider’s account reference. Which Users operation returns the cutsomer profile?",
+      "polish": "Jak w Users pobrać profil klienta po zewnętrznym ID?",
+      "technical": "customer lookup external account ID"
+    },
+    "qualifiers": [
+      "identity",
+      "external",
+      "zewnętrz"
+    ]
+  },
+  {
+    "id": "USER-FAQ-07",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "How does customer creation respond when the same account reference is submitted again?",
+      "casual": "What if I sign up a customer twice with the same external ID?",
+      "grammar": "Create customer same external account again what happen?",
+      "typo": "How does cutsomer creation respond when the same account reference is submitted again?",
+      "polish": "Jak zareaguje tworzenie klienta z powtórzonym ID konta?",
+      "technical": "customer duplicate external ID on create"
+    },
+    "qualifiers": [
+      "same",
+      "twice",
+      "powtórzonym",
+      "duplicate"
+    ]
+  },
+  {
+    "id": "USER-FAQ-08",
+    "services": [
+      "users"
+    ],
+    "concept": "account",
+    "questions": {
+      "english": "What does the external-account lookup return for an account that has never registered?",
+      "casual": "What do I get for an external account nobody registered?",
+      "grammar": "Account external never registered lookup return what?",
+      "typo": "What does the external-account lookup return for an acocunt that has never registered?",
+      "polish": "Co zwraca odczyt niezarejestrowanego konta zewnętrznego?",
+      "technical": "unknown external account lookup"
+    },
+    "qualifiers": [
+      "never",
+      "nobody",
+      "niezarejestrowanego",
+      "unknown"
+    ]
+  },
+  {
+    "id": "USER-FAQ-09",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "Where should I send changes to an existing customer’s individual profile?",
+      "casual": "Where do I edit a customer's personal details?",
+      "grammar": "Which endpoint change customer individual data?",
+      "typo": "Where should I send changes to an existing cutsomer’s individual profile?",
+      "polish": "Gdzie zmienić dane osobowe klienta?",
+      "technical": "customer individual profile update endpoint"
+    },
+    "qualifiers": [
+      "individual",
+      "personal",
+      "osobowe"
+    ]
+  },
+  {
+    "id": "USER-FAQ-10",
+    "services": [
+      "users"
+    ],
+    "concept": "customer",
+    "questions": {
+      "english": "Which request attaches a new business profile to a customer record?",
+      "casual": "How do I add a business to a customer?",
+      "grammar": "Customer how attach company profile?",
+      "typo": "Which request attaches a new buisness profile to a customer record?",
+      "polish": "Jak dodać firmę do klienta?",
+      "technical": "customer add company request"
+    },
+    "qualifiers": [
+      "business",
+      "company",
+      "firmę"
+    ]
+  },
+  {
+    "id": "USER-FAQ-11",
+    "services": [
+      "users"
+    ],
+    "concept": "company",
+    "questions": {
+      "english": "How do I address a specific company record inside a customer profile when editing it?",
+      "casual": "What URL targets one company for edits under a customer?",
+      "grammar": "How update company of customer which IDs?",
+      "typo": "How do I address a specific company record inside a cutsomer profile when editing it?",
+      "polish": "Jak wskazać konkretną firmę klienta do edycji?",
+      "technical": "company edit customer path identifiers"
+    },
+    "qualifiers": [
+      "editing",
+      "edit",
+      "update",
+      "edycji"
+    ]
+  },
+  {
+    "id": "USER-FAQ-12",
+    "services": [
+      "users"
+    ],
+    "concept": "company",
+    "questions": {
+      "english": "How does the company-add operation handle a duplicate tax identifier?",
+      "casual": "Can I add a company with a tax ID that's taken?",
+      "grammar": "Company add duplicate tax ID what result?",
+      "typo": "How does the company-add operation handle a duplicate tax idnetifier?",
+      "polish": "Co zwraca dodanie firmy ze zduplikowanym NIP?",
+      "technical": "company create duplicate tax ID"
+    },
+    "qualifiers": [
+      "tax",
+      "nip"
+    ]
+  },
+  {
+    "id": "USER-FAQ-13",
+    "services": [
+      "users"
+    ],
+    "concept": "concurrency",
+    "questions": {
+      "english": "How does Users signal a concurrent write when personal details are being saved?",
+      "casual": "What does Users return when two concurrent edits hit personal data?",
+      "grammar": "Concurrent save personal info Users how signal?",
+      "typo": "How does Users signal a cocnurrent write when personal details are being saved?",
+      "polish": "Jak Users zgłasza równoczesny zapis danych osobowych?",
+      "technical": "Users concurrent personal update conflict"
+    },
+    "qualifiers": [
+      "concurrent",
+      "równoczesny"
+    ]
+  },
+  {
+    "id": "USER-FAQ-14",
+    "services": [
+      "users"
+    ],
+    "concept": "admin",
+    "questions": {
+      "english": "Which Users API route should I call to register an admin account profile?",
+      "casual": "Where do I sign up an admin in Users?",
+      "grammar": "Which Users route for register administrator?",
+      "typo": "Which Users API route should I call to reigster an admin account profile?",
+      "polish": "Który endpoint Users rejestruje administratora?",
+      "technical": "admin registration Users route"
+    },
+    "qualifiers": [
+      "register",
+      "sign",
+      "rejestruje",
+      "registration"
+    ]
+  },
+  {
+    "id": "USER-FAQ-15",
+    "services": [
+      "users"
+    ],
+    "concept": "admin",
+    "questions": {
+      "english": "If I look up an administrator by external account reference, is a login recorded?",
+      "casual": "Does finding an admin by external ID log a sign-in?",
+      "grammar": "Admin external account lookup record login too?",
+      "typo": "If I look up an adimnistrator by external account reference, is a login recorded?",
+      "polish": "Czy pobranie administratora po ID zewnętrznym zapisuje logowanie?",
+      "technical": "administrator external ID lookup login side effect"
+    },
+    "qualifiers": [
+      "login",
+      "sign-in",
+      "logowanie"
+    ]
+  },
+  {
+    "id": "USER-FAQ-16",
+    "services": [
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "How can the UI load all the products a client has favorited?",
+      "casual": "How do I see all my favorites?",
+      "grammar": "Which call get client favorites all?",
+      "typo": "How can the UI load all the products a client has faovrited?",
+      "polish": "Jak pobrać wszystkie ulubione produkty klienta?",
+      "technical": "client favorites list"
+    },
+    "qualifiers": [
+      "all",
+      "wszystkie",
+      "list"
+    ]
+  },
+  {
+    "id": "USER-FAQ-17",
+    "services": [
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "Which method and input are needed to bookmark a product for a client?",
+      "casual": "Which method do I use to bookmark a product for someone? What do I send?",
+      "grammar": "What method bookmark product for client need?",
+      "typo": "Which method and input are needed to bokomark a product for a client?",
+      "polish": "Jaką metodą i z jakimi danymi dodać produkt do ulubionych?",
+      "technical": "bookmark product method + input"
+    },
+    "qualifiers": [
+      "method",
+      "metodą"
+    ]
+  },
+  {
+    "id": "USER-FAQ-18",
+    "services": [
+      "users"
+    ],
+    "concept": "product",
+    "questions": {
+      "english": "What result should the frontend expect when a client already has that product saved?",
+      "casual": "What if the product is already in my favorites?",
+      "grammar": "Client saved product again what response?",
+      "typo": "What result should the frontend expect when a client already has that prdouct saved?",
+      "polish": "Co zwróci ponowne dodanie tego samego produktu do ulubionych?",
+      "technical": "favorite duplicate product response"
+    },
+    "qualifiers": [
+      "already",
+      "again",
+      "ponowne",
+      "duplicate"
+    ]
+  },
+  {
+    "id": "USER-FAQ-19",
+    "services": [
+      "users"
+    ],
+    "concept": "delete",
+    "questions": {
+      "english": "I need to unbookmark a single item. Which identifiers go in the delete URL?",
+      "casual": "Which IDs go in the URL to delete one favorite?",
+      "grammar": "How delete one bookmark what IDs in URL?",
+      "typo": "I need to unbookmark a single item. Which identifiers go in the deelte URL?",
+      "polish": "Podaj identyfikatory w URL aby usunąć jedną pozycję z ulubionych.",
+      "technical": "delete one favorite path IDs"
+    },
+    "qualifiers": [
+      "identifiers",
+      "ids",
+      "identyfikatory"
+    ]
+  },
+  {
+    "id": "USER-FAQ-20",
+    "services": [
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "How can I empty a client’s favorites list in a single API call?",
+      "casual": "Can I clear all my favorites in one go?",
+      "grammar": "How to empty client favorites one call?",
+      "typo": "How can I empty a client’s faovrites list in a single API call?",
+      "polish": "Jak wyczyścić listę ulubionych klienta jednym żądaniem?",
+      "technical": "clear client favorites single request"
+    },
+    "qualifiers": [
+      "empty",
+      "clear",
+      "wyczyścić"
+    ]
+  },
+  {
+    "id": "INV-FAQ-01",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "I have the customer ID and order ID. What request starts invoice generation?",
+      "casual": "Got both IDs. How do I issue the invoice for this customer's order?",
+      "grammar": "Customer ID order ID how start invoice?",
+      "typo": "I have the customer ID and order ID. What request starts invoice geenration?",
+      "polish": "Jak wystawić fakturę mając ID klienta i zamówienia?",
+      "technical": "invoice generation request clientId orderId"
+    },
+    "qualifiers": [
+      "order",
+      "zamówienia"
+    ]
+  },
+  {
+    "id": "INV-FAQ-02",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "What order status does the invoice validation policy require?",
+      "casual": "Which order status lets me get an invoice?",
+      "grammar": "Invoice need order in what state?",
+      "typo": "What order status does the invoice vaildation policy require?",
+      "polish": "Jakiego statusu zamówienia wymaga wystawienie faktury?",
+      "technical": "invoice required order status"
+    },
+    "qualifiers": [
+      "status",
+      "state"
+    ]
+  },
+  {
+    "id": "INV-FAQ-03",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How does invoice creation respond when the order belongs to a different customer?",
+      "casual": "What if I ask for an invoice on someone else's order?",
+      "grammar": "Invoice create order another customer what happens?",
+      "typo": "How does invoice creation respond when the order belongs to a different cutsomer?",
+      "polish": "Co zwróci generowanie faktury dla zamówienia innego klienta?",
+      "technical": "invoice creation wrong order owner"
+    },
+    "qualifiers": [
+      "different",
+      "someone else",
+      "another",
+      "innego",
+      "wrong"
+    ]
+  },
+  {
+    "id": "INV-FAQ-04",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "If I submit the same completed order for invoicing again, what response should I expect?",
+      "casual": "What if I request an invoice for the same completed order twice?",
+      "grammar": "Invoice same completed order again what response?",
+      "typo": "If I submit the same completed order for inovicing again, what response should I expect?",
+      "polish": "Co się stanie przy ponownym wystawieniu faktury dla ukończonego zamówienia?",
+      "technical": "duplicate invoice completed order response"
+    },
+    "qualifiers": [
+      "again",
+      "twice",
+      "ponownym",
+      "duplicate"
+    ]
+  },
+  {
+    "id": "INV-FAQ-05",
+    "services": [
+      "invoices"
+    ],
+    "concept": "generation",
+    "questions": {
+      "english": "If another worker already holds the generation claim, what happens to a second request?",
+      "casual": "What if another worker has already claimed generation?",
+      "grammar": "Second request when generation locked what do?",
+      "typo": "If another worker already holds the geenration claim, what happens to a second request?",
+      "polish": "Co zwróci drugie żądanie, gdy inny proces zajął generowanie faktury?",
+      "technical": "generation claim contention second request"
+    },
+    "qualifiers": [
+      "claim",
+      "locked",
+      "zajął"
+    ]
+  },
+  {
+    "id": "INV-FAQ-06",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "Which API call returns the metadata for a specific invoice identifier?",
+      "casual": "How do I get invoice metadata by its ID?",
+      "grammar": "What call fetch invoice metadata with ID?",
+      "typo": "Which API call returns the metadata for a specific invoice idnetifier?",
+      "polish": "Jak odczytać metadane faktury po jej ID?",
+      "technical": "invoice metadata by invoice ID"
+    },
+    "qualifiers": [
+      "metadata",
+      "metadane"
+    ]
+  },
+  {
+    "id": "INV-FAQ-07",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "What route maps an order identifier to its invoice record?",
+      "casual": "I've got an order ID. Where's its invoice?",
+      "grammar": "Which endpoint find invoice by order ID?",
+      "typo": "What route maps an order idnetifier to its invoice record?",
+      "polish": "Jak znaleźć fakturę po ID zamówienia?",
+      "technical": "invoice lookup by order ID"
+    },
+    "qualifiers": [
+      "order",
+      "zamówienia"
+    ]
+  },
+  {
+    "id": "INV-FAQ-08",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "Can I see an unfinished or failed invoice reservation through the order lookup?",
+      "casual": "Does the order lookup show a failed or pending invoice?",
+      "grammar": "Can see unfinished or failed invoice by order?",
+      "typo": "Can I see an unfinished or failed inovice reservation through the order lookup?",
+      "polish": "Czy po ID zamówienia widać rezerwację faktury w toku lub po błędzie?",
+      "technical": "invoice by order pending failed visibility"
+    },
+    "qualifiers": [
+      "unfinished",
+      "pending",
+      "w toku"
+    ]
+  },
+  {
+    "id": "INV-FAQ-09",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "I need the actual invoice file. What request should I make and what media type should I expect?",
+      "casual": "How do I get the invoice file and what format comes back?",
+      "grammar": "Invoice file which call and content type is?",
+      "typo": "I need the actual inovice file. What request should I make and what media type should I expect?",
+      "polish": "Jak pobrać plik faktury i jaki ma typ MIME?",
+      "technical": "invoice download method + media type"
+    },
+    "qualifiers": [
+      "media",
+      "format",
+      "content type",
+      "mime"
+    ]
+  },
+  {
+    "id": "INV-FAQ-10",
+    "services": [
+      "invoices"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How does the download route respond if invoice metadata exists and storage cannot find the file?",
+      "casual": "What if the invoice exists but its file is gone on download?",
+      "grammar": "Download invoice metadata exists file missing what response?",
+      "typo": "How does the donwload route respond if invoice metadata exists and storage cannot find the file?",
+      "polish": "Jak zareaguje pobieranie faktury z metadanymi bez pliku?",
+      "technical": "invoice download missing blob with metadata"
+    },
+    "qualifiers": [
+      "cannot find",
+      "gone",
+      "missing",
+      "bez pliku"
+    ]
+  },
+  {
+    "id": "INV-FAQ-11",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "Given a client ID, how can I get that customer’s current cart?",
+      "casual": "How do I open someone's cart with their client ID?",
+      "grammar": "Client ID how get current cart?",
+      "typo": "Given a client ID, how can I get that cutsomer’s current cart?",
+      "polish": "Jak odczytać koszyk po ID klienta?",
+      "technical": "current cart by client ID"
+    },
+    "qualifiers": [
+      "client id",
+      "id klienta"
+    ]
+  },
+  {
+    "id": "INV-FAQ-12",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "What request initializes a cart for a customer who has none?",
+      "casual": "What do I call to set up a first cart?",
+      "grammar": "Customer has no cart how create it?",
+      "typo": "What request initializes a cart for a cutsomer who has none?",
+      "polish": "Jak utworzyć pierwszy koszyk klienta?",
+      "technical": "initialize customer cart"
+    },
+    "qualifiers": [
+      "initializ",
+      "first",
+      "no cart",
+      "pierwszy"
+    ]
+  },
+  {
+    "id": "INV-FAQ-13",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "When I send a new cart payload, what happens to the lines that were already stored?",
+      "casual": "Will a fresh cart payload wipe old items?",
+      "grammar": "Send new cart old lines what happen?",
+      "typo": "When I send a new cart palyoad, what happens to the lines that were already stored?",
+      "polish": "Czy nowa treść koszyka zastępuje istniejące pozycje?",
+      "technical": "cart write existing lines behavior"
+    },
+    "qualifiers": [
+      "already",
+      "old",
+      "istniejące",
+      "existing"
+    ]
+  },
+  {
+    "id": "INV-FAQ-14",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "Can a cart item have a quantity of zero or less?",
+      "casual": "Can I put zero or negative quantities in a cart?",
+      "grammar": "Cart quantity zero or less can use?",
+      "typo": "Can a cart item have a qunatity of zero or less?",
+      "polish": "Czy w koszyku ilość może być zerowa lub ujemna?",
+      "technical": "cart quantity <= 0"
+    },
+    "qualifiers": [
+      "zero",
+      "zerowa",
+      "<= 0"
+    ]
+  },
+  {
+    "id": "INV-FAQ-15",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "What API call turns a customer’s existing cart into an order?",
+      "casual": "How do I turn this cart into an order?",
+      "grammar": "Which API make order from existing cart?",
+      "typo": "What API call turns a cutsomer’s existing cart into an order?",
+      "polish": "Jak utworzyć zamówienie z koszyka?",
+      "technical": "existing cart to order endpoint"
+    },
+    "qualifiers": [
+      "order",
+      "zamówienie"
+    ]
+  },
+  {
+    "id": "INV-FAQ-16",
+    "services": [
+      "invoices"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "After checkout creates an order from the cart, which cart items remain?",
+      "casual": "What's left in my cart after I place the order?",
+      "grammar": "After checkout create order which cart items stays?",
+      "typo": "After chcekout creates an order from the cart, which cart items remain?",
+      "polish": "Co zostanie w koszyku po utworzeniu zamówienia?",
+      "technical": "cart lines after order checkout"
+    },
+    "qualifiers": [
+      "remain",
+      "left",
+      "stays",
+      "zostanie",
+      "after"
+    ]
+  },
+  {
+    "id": "INV-FAQ-17",
+    "services": [
+      "invoices"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "Which request returns a customer’s order history by client ID?",
+      "casual": "Where do I find past orders with a client ID?",
+      "grammar": "How get order history client ID?",
+      "typo": "Which request returns a cutsomer’s order history by client ID?",
+      "polish": "Jak pobrać historię zamówień po ID klienta?",
+      "technical": "order history by client ID"
+    },
+    "qualifiers": [
+      "history",
+      "past",
+      "historię"
+    ]
+  },
+  {
+    "id": "INV-FAQ-18",
+    "services": [
+      "invoices"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "When an order is in Created state, which status updates can the API accept?",
+      "casual": "Where can an order go from Created?",
+      "grammar": "Created order which states can change to?",
+      "typo": "When an order is in Created state, which sttaus updates can the API accept?",
+      "polish": "Jakie przejścia statusu są dostępne dla zamówienia w stanie Created?",
+      "technical": "order Created allowed transitions"
+    },
+    "qualifiers": [
+      "created"
+    ]
+  },
+  {
+    "id": "INV-FAQ-19",
+    "services": [
+      "invoices"
+    ],
+    "concept": "billing_profile",
+    "questions": {
+      "english": "Which endpoint appends a client data version for future invoicing?",
+      "casual": "How do I add a client data version for later invoices?",
+      "grammar": "Which route add client data version for invoice?",
+      "typo": "Which endpoint appends a client data version for future inovicing?",
+      "polish": "Który endpoint dodaje nową wersję danych do faktury?",
+      "technical": "append client data version endpoint"
+    },
+    "qualifiers": [
+      "version",
+      "wersję"
+    ]
+  },
+  {
+    "id": "INV-FAQ-20",
+    "services": [
+      "invoices"
+    ],
+    "concept": "billing_profile",
+    "questions": {
+      "english": "What request returns the most recent billing profile recorded for a customer?",
+      "casual": "How can I see the latest billing profile for a customer?",
+      "grammar": "Which request get current billing profile client?",
+      "typo": "What request returns the most recent billing profile recorded for a cutsomer?",
+      "polish": "Jak pobrać najnowsze dane do faktury klienta?",
+      "technical": "customer latest billing profile lookup"
+    },
+    "qualifiers": [
+      "most recent",
+      "latest",
+      "current",
+      "najnowsze"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-01",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "I have an order ID and need to open Stripe Checkout. What method and route should I call?",
+      "casual": "How do I kick off Stripe Checkout with an order ID? Which URL and verb?",
+      "grammar": "Stripe Checkout how start by order ID what path method?",
+      "typo": "I have an order ID and need to open Stripe Chcekout. What method and route should I call?",
+      "polish": "Jak zacząć Stripe Checkout po ID zamówienia? Podaj metodę i ścieżkę.",
+      "technical": "Stripe Checkout by order ID method path"
+    },
+    "qualifiers": [
+      "method",
+      "verb",
+      "metod"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-02",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout",
+    "questions": {
+      "english": "What should the caller send besides the order ID when starting hosted checkout?",
+      "casual": "What else do I send to hosted checkout besides the order ID?",
+      "grammar": "Hosted checkout need what except order ID?",
+      "typo": "What should the caller send besides the order ID when starting hosted chcekout?",
+      "polish": "Jakich danych poza ID zamówienia wymaga checkout?",
+      "technical": "hosted checkout inputs besides order ID"
+    },
+    "qualifiers": [
+      "besides",
+      "else",
+      "except",
+      "poza"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-03",
+    "services": [
+      "payments"
+    ],
+    "concept": "response",
+    "questions": {
+      "english": "Which response field should the frontend use to send the customer to Stripe?",
+      "casual": "Which response field takes the buyer to Stripe?",
+      "grammar": "Response what field use to redirect Stripe?",
+      "typo": "Which repsonse field should the frontend use to send the customer to Stripe?",
+      "polish": "Które pole odpowiedzi przekierowuje klienta do Stripe?",
+      "technical": "Stripe redirect response field"
+    },
+    "qualifiers": [
+      "field",
+      "pole"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-04",
+    "services": [
+      "payments"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "Which order data supplies the charge, and how does the VAT setting affect the final amount?",
+      "casual": "Where does the charge come from on the order and what does VAT change?",
+      "grammar": "Which order data choose charge and VAT how affect total?",
+      "typo": "Which oredr data supplies the charge, and how does the VAT setting affect the final amount?",
+      "polish": "Jak dane zamówienia i VAT wpływają na kwotę obciążenia?",
+      "technical": "order charge calculation VAT toggle"
+    },
+    "qualifiers": [
+      "vat"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-05",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "Which state must an order be in before Payments can reserve a fresh Stripe session?",
+      "casual": "What order state lets me start a fresh Stripe session?",
+      "grammar": "New Stripe session need order what state?",
+      "typo": "Which state must an order be in before Pamyents can reserve a fresh Stripe session?",
+      "polish": "Jaki stan zamówienia pozwala zarezerwować nową sesję Stripe?",
+      "technical": "Stripe session reservation allowed order state"
+    },
+    "qualifiers": [
+      "state",
+      "stan"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-06",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "Which rules can make an order total unsuitable for a Stripe session?",
+      "casual": "Which order totals won't work for a Stripe session?",
+      "grammar": "Stripe session reject which order amount rules?",
+      "typo": "Which rules can make an order total unsuitable for a Stripe ssesion?",
+      "polish": "Jakie reguły kwoty zamówienia blokują sesję Stripe?",
+      "technical": "Stripe session invalid order total validation"
+    },
+    "qualifiers": [
+      "total",
+      "amount",
+      "kwoty"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-07",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "Can a repeated checkout request recover the existing Stripe session?",
+      "casual": "Can a second checkout call reuse my Stripe session?",
+      "grammar": "Repeat checkout can get same Stripe session?",
+      "typo": "Can a repeated chcekout request recover the existing Stripe session?",
+      "polish": "Czy ponowienie checkoutu zwróci tę samą sesję Stripe?",
+      "technical": "Stripe session recovery on checkout retry"
+    },
+    "qualifiers": [
+      "repeat",
+      "second",
+      "ponowienie",
+      "retry"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-08",
+    "services": [
+      "payments"
+    ],
+    "concept": "request",
+    "questions": {
+      "english": "If the provider never answers the session request, what response do I get and how can I safely repeat the call?",
+      "casual": "What if my session request times out? How do I retry safely?",
+      "grammar": "Session request provider no answer what response how retry?",
+      "typo": "If the provider never answers the session request, what repsonse do I get and how can I safely repeat the call?",
+      "polish": "Co zwróci żądanie sesji przy braku odpowiedzi dostawcy i jak je ponowić?",
+      "technical": "session request timeout response safe retry"
+    },
+    "qualifiers": [
+      "never",
+      "times out",
+      "no answer",
+      "braku",
+      "timeout"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-09",
+    "services": [
+      "payments"
+    ],
+    "concept": "pay",
+    "questions": {
+      "english": "What route should I call to submit the baseline Pay operation by order ID?",
+      "casual": "Where do I call regular Pay with the order ID?",
+      "grammar": "What endpoint Pay by order ID is?",
+      "typo": "What rotue should I call to submit the baseline Pay operation by order ID?",
+      "polish": "Jak wywołać zwykłe Pay po ID zamówienia?",
+      "technical": "baseline Pay route order ID"
+    },
+    "qualifiers": [
+      "baseline",
+      "regular",
+      "zwykłe",
+      "endpoint"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-10",
+    "services": [
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "What request returns the current payment state using the order identifier?",
+      "casual": "How do I check a payment using the order ID?",
+      "grammar": "How get current payment state order ID?",
+      "typo": "What request returns the current payment state using the order idnetifier?",
+      "polish": "Jak sprawdzić stan płatności po identyfikatorze zamówienia?",
+      "technical": "payment state by order ID"
+    },
+    "qualifiers": [
+      "order id",
+      "order identifier",
+      "identyfikatorze zamówienia"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-11",
+    "services": [
+      "payments"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "If nothing has been paid or reserved for an order, what does the read endpoint return?",
+      "casual": "What does the read return for an order without payment or reservation?",
+      "grammar": "Order not paid no reservation what read returns?",
+      "typo": "If nothing has been paid or reserved for an order, what does the read enpdoint return?",
+      "polish": "Co zwróci odczyt dla zamówienia bez płatności ani rezerwacji?",
+      "technical": "order payment lookup absent reservation unpaid"
+    },
+    "qualifiers": [
+      "nothing",
+      "without",
+      "no reservation",
+      "bez płatności",
+      "absent"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-12",
+    "services": [
+      "payments"
+    ],
+    "concept": "webhook",
+    "questions": {
+      "english": "Where does the Stripe webhook deliver its Checkout notifications to Payments?",
+      "casual": "Where does Stripe send its checkout webhook in Payments?",
+      "grammar": "Where webhook Stripe Checkout go in Payments?",
+      "typo": "Where does the Stripe webhook deliver its Chcekout notifications to Payments?",
+      "polish": "Gdzie w Payments trafia webhook Stripe Checkout?",
+      "technical": "Stripe checkout webhook destination Payments"
+    },
+    "qualifiers": [
+      "where",
+      "gdzie",
+      "destination"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-13",
+    "services": [
+      "payments"
+    ],
+    "concept": "webhook",
+    "questions": {
+      "english": "What result does the webhook return when the event’s signature fails verification?",
+      "casual": "What does the webhook do with a bad signature?",
+      "grammar": "Webhook event signature wrong what return?",
+      "typo": "What result does the wehbook return when the event’s signature fails verification?",
+      "polish": "Co zwróci webhook przy niepoprawnym podpisie zdarzenia?",
+      "technical": "webhook invalid signature response"
+    },
+    "qualifiers": [
+      "signature",
+      "podpis"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-14",
+    "services": [
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "Does a completed Checkout event immediately mark the payment successful if the money has not cleared?",
+      "casual": "Does Checkout completion mean payment success before funds clear?",
+      "grammar": "Checkout complete but money not clear payment success now?",
+      "typo": "Does a completed Chcekout event immediately mark the payment successful if the money has not cleared?",
+      "polish": "Czy ukończony checkout oznacza sukces płatności przed rozliczeniem?",
+      "technical": "Checkout completed payment uncleared status"
+    },
+    "qualifiers": [
+      "cleared",
+      "clear",
+      "rozliczeniem"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-15",
+    "services": [
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "What Stripe event should Payments use when a delayed checkout payment finally succeeds?",
+      "casual": "Which Stripe event confirms a delayed payment?",
+      "grammar": "Late payment succeeds what Stripe event use?",
+      "typo": "What Stripe event should Pamyents use when a delayed checkout payment finally succeeds?",
+      "polish": "Które zdarzenie Stripe potwierdza sukces opóźnionej płatności?",
+      "technical": "delayed payment success Stripe event"
+    },
+    "qualifiers": [
+      "delayed",
+      "late",
+      "opóźnionej"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-16",
+    "services": [
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "How does processing the same notification twice affect payment history and fulfillment work?",
+      "casual": "Does a duplicate notification change payment history or run fulfillment twice?",
+      "grammar": "Same notification twice payment history fulfillment what happen?",
+      "typo": "How does processing the same noitfication twice affect payment history and fulfillment work?",
+      "polish": "Jak duplikat powiadomienia wpływa na historię płatności i realizację?",
+      "technical": "duplicate notification payment history fulfillment"
+    },
+    "qualifiers": [
+      "twice",
+      "duplicate",
+      "duplikat"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-17",
+    "services": [
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "What happens to the payment and order when an abandoned Stripe session expires?",
+      "casual": "My abandoned Stripe session expired. What happens to the order and payment?",
+      "grammar": "Stripe session expire order payment what happens?",
+      "typo": "What happens to the pamyent and order when an abandoned Stripe session expires?",
+      "polish": "Co dzieje się z zamówieniem i płatnością po wygaśnięciu sesji Stripe?",
+      "technical": "abandoned Stripe session expiry order payment state"
+    },
+    "qualifiers": [
+      "expir",
+      "wygaśnięciu"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-18",
+    "services": [
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "Is the redirect back from Stripe enough to change payment state?",
+      "casual": "Can the return from Stripe alone update my payment?",
+      "grammar": "Only Stripe redirect change payment state yes?",
+      "typo": "Is the redirect back from Stripe enough to change pamyent state?",
+      "polish": "Czy sam powrót ze Stripe zmienia stan płatności?",
+      "technical": "payment state Stripe redirect only"
+    },
+    "qualifiers": [
+      "redirect",
+      "return",
+      "powrót"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-19",
+    "services": [
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How does a successful Stripe payment lead to a paid order and an invoice?",
+      "casual": "How does Stripe success mark an order paid and produce an invoice?",
+      "grammar": "Stripe payment success how order paid and invoice made?",
+      "typo": "How does a successful Stripe pamyent lead to a paid order and an invoice?",
+      "polish": "Jak po sukcesie Stripe zamówienie staje się opłacone i powstaje faktura?",
+      "technical": "Stripe success paid order invoice flow"
+    },
+    "qualifiers": [
+      "paid",
+      "opłacone"
+    ]
+  },
+  {
+    "id": "PAY-FAQ-20",
+    "services": [
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How does fulfillment recover from an invoice failure once the Paid update has succeeded?",
+      "casual": "Paid worked but the invoice failed. How does fulfillment retry?",
+      "grammar": "After Paid update invoice fail how fulfillment recover?",
+      "typo": "How does fulfillment recover from an inovice failure once the Paid update has succeeded?",
+      "polish": "Jak wznowić realizację po błędzie faktury, gdy ustawiono Paid?",
+      "technical": "fulfillment retry invoice failure after Paid"
+    },
+    "qualifiers": [
+      "fail",
+      "błędzie"
+    ]
+  },
+  {
+    "id": "MULTI-01",
+    "services": [
+      "products",
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "How do Users and Products handle adding a favorite? Cite the endpoints and evidence of a direct call.",
+      "casual": "Do Users call Products directly when I add favorites? Show routes and proof.",
+      "grammar": "Users add favorites Products direct call which endpoints proof?",
+      "typo": "How do Users and Prdoucts handle adding a favorite? Cite the endpoints and evidence of a direct call.",
+      "polish": "Jak Users i Products współpracują przy dodawaniu telefonu do ulubionych? Podaj endpointy i dowody bezpośredniego wywołania.",
+      "technical": "Users Products favorites add routes direct call evidence"
+    },
+    "qualifiers": [
+      "direct",
+      "bezpośredniego"
+    ]
+  },
+  {
+    "id": "MULTI-02",
+    "services": [
+      "products",
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "How do Users favorites and Products batch lookup let me render a list of phones? Give both contracts.",
+      "casual": "How can I show saved phones using Users favorites and Products batch? Need both APIs.",
+      "grammar": "Users favorites Products bulk how display phones both contracts?",
+      "typo": "How do Users faovrites and Products batch lookup let me render a list of phones? Give both contracts.",
+      "polish": "Jak wyświetlić ulubione telefony z Users i zbiorczego odczytu Products? Podaj oba kontrakty.",
+      "technical": "Users favorites + Products batch read phone list contracts"
+    },
+    "qualifiers": [
+      "batch",
+      "bulk",
+      "zbiorczego"
+    ]
+  },
+  {
+    "id": "MULTI-03",
+    "services": [
+      "products",
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "Does deactivating a phone in Products automatically remove it from Users favorites? What remains visible?",
+      "casual": "If Products disables a phone, does it disappear from Users favorites by itself?",
+      "grammar": "Products phone disabled Users favorites still show or delete automatic?",
+      "typo": "Does deactivating a phone in Products automatically remove it from Users faovrites? What remains visible?",
+      "polish": "Co zobaczy klient, gdy telefon z ulubionych Users zostanie zdezaktywowany w Products? Czy usuwanie jest automatyczne?",
+      "technical": "Products deactivation Users favorites auto removal visibility"
+    },
+    "qualifiers": [
+      "deactivat",
+      "disabl",
+      "dezaktywowany"
+    ]
+  },
+  {
+    "id": "MULTI-04",
+    "services": [
+      "products",
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "Compare deleting a handset in Products and removing it from favorites in Users. What changes in each service?",
+      "casual": "What changes if I delete a phone in Products versus just dropping it from Users favorites?",
+      "grammar": "Delete phone Products remove favorites Users what different?",
+      "typo": "Compare deleting a handset in Products and removing it from faovrites in Users. What changes in each service?",
+      "polish": "Czym różni się usunięcie telefonu w Products od usunięcia z ulubionych w Users?",
+      "technical": "Products delete vs Users favorites removal effects"
+    },
+    "qualifiers": [
+      "delet",
+      "remov",
+      "usunię"
+    ]
+  },
+  {
+    "id": "MULTI-05",
+    "services": [
+      "invoices",
+      "users"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "Which IDs connect a Users account to a cart in Orders?",
+      "casual": "How do I get from Users to the Orders cart and which IDs do I need?",
+      "grammar": "Users account Orders cart need what IDs connect?",
+      "typo": "Which IDs connect a Users acocunt to a cart in Orders?",
+      "polish": "Jak połączyć konto z Users z koszykiem w Orders? Których identyfikatorów potrzebuję?",
+      "technical": "Users account Orders cart linking identifiers"
+    },
+    "qualifiers": [
+      "id"
+    ]
+  },
+  {
+    "id": "MULTI-06",
+    "services": [
+      "invoices",
+      "users"
+    ],
+    "concept": "billing_profile",
+    "questions": {
+      "english": "How is an individual address in Users mapped to the billing profile in Invoices? Distinguish proven links from unknowns.",
+      "casual": "Can we prove how Users personal addresses get into the Invoices billing profile? What's unclear?",
+      "grammar": "Users address how map Invoices billing profile what proven missing?",
+      "typo": "How is an individual address in Users mapped to the billing profile in Inovices? Distinguish proven links from unknowns.",
+      "polish": "Jak adres osoby z Users trafia do profilu rozliczeniowego w Invoices? Co jest potwierdzone?",
+      "technical": "Users address Invoices billing profile mapping evidence gaps"
+    },
+    "qualifiers": [
+      "address",
+      "adres"
+    ]
+  },
+  {
+    "id": "MULTI-07",
+    "services": [
+      "invoices",
+      "users"
+    ],
+    "concept": "company",
+    "questions": {
+      "english": "Does changing a company tax ID in Users update an issued invoice in Invoices? Cite evidence.",
+      "casual": "If I edit a company tax number in Users will Invoices change old invoices? Show proof.",
+      "grammar": "Users company tax ID change Invoices issued invoice update what proof?",
+      "typo": "Does changing a company tax ID in Users update an issued invoice in Inovices? Cite evidence.",
+      "polish": "Czy zmiana NIP firmy w Users aktualizuje wystawioną fakturę w Invoices? Pokaż źródła.",
+      "technical": "Users company tax ID change Invoices existing invoice evidence"
+    },
+    "qualifiers": [
+      "tax",
+      "nip"
+    ]
+  },
+  {
+    "id": "MULTI-08",
+    "services": [
+      "invoices",
+      "users"
+    ],
+    "concept": "registration",
+    "questions": {
+      "english": "Compare Users client registration and Orders client data version creation. Which data is versioned?",
+      "casual": "What's versioned with Users registration versus adding client data in Orders?",
+      "grammar": "Users registration Orders client data creation which data get version?",
+      "typo": "Compare Users client reigstration and Orders client data version creation. Which data is versioned?",
+      "polish": "Porównaj jak działa rejestracja klienta w Users i dodanie wersji danych w Orders. Co podlega wersjonowaniu?",
+      "technical": "Users registration vs Orders client data version scope"
+    },
+    "qualifiers": [
+      "version",
+      "wersj"
+    ]
+  },
+  {
+    "id": "MULTI-09",
+    "services": [
+      "invoices",
+      "products"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "How do I build a cart in Orders from the Products phone list? Include operations and required fields.",
+      "casual": "From browsing Products phones to an Orders cart, what calls and fields do I need?",
+      "grammar": "Products phone list to Orders cart which operations fields needed?",
+      "typo": "How do I build a cart in Orders from the Prdoucts phone list? Include operations and required fields.",
+      "polish": "Jak z listy telefonów w Products zbudować koszyk w Orders? Podaj operacje i wymagane pola.",
+      "technical": "Products phones to Orders cart operations required fields"
+    },
+    "qualifiers": [
+      "list",
+      "browsing",
+      "listy",
+      "phones"
+    ]
+  },
+  {
+    "id": "MULTI-10",
+    "services": [
+      "invoices",
+      "products"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "Which Products and Orders validations apply to a free handset and a zero-quantity cart line?",
+      "casual": "Can Products accept a free phone and Orders take zero units in a cart? What rules apply?",
+      "grammar": "Phone free Products Orders cart zero quantity which validation apply?",
+      "typo": "Which Prdoucts and Orders validations apply to a free handset and a zero-quantity cart line?",
+      "polish": "Jakie reguły dotyczą darmowego telefonu w Products i zerowej ilości w koszyku Orders?",
+      "technical": "Products price zero Orders cart quantity zero validation"
+    },
+    "qualifiers": [
+      "free",
+      "darmowego",
+      "price zero"
+    ]
+  },
+  {
+    "id": "MULTI-11",
+    "services": [
+      "invoices",
+      "products"
+    ],
+    "concept": "shopping_cart",
+    "questions": {
+      "english": "Does a phone disabled in Products block checkout of an existing Orders cart? Cite evidence.",
+      "casual": "Can I check out my Orders cart if Products disabled the phone? Show proof.",
+      "grammar": "Products phone disabled existing Orders cart checkout blocked where proof?",
+      "typo": "Does a phone disabled in Prdoucts block checkout of an existing Orders cart? Cite evidence.",
+      "polish": "Czy dezaktywacja telefonu w Products blokuje checkout istniejącego koszyka w Orders? Podaj dowody.",
+      "technical": "Products phone deactivation Orders cart checkout impact evidence"
+    },
+    "qualifiers": [
+      "disabled",
+      "dezaktywacja",
+      "deactivation"
+    ]
+  },
+  {
+    "id": "MULTI-12",
+    "services": [
+      "invoices",
+      "payments",
+      "products"
+    ],
+    "concept": "price",
+    "questions": {
+      "english": "When Products changes the price after a cart is saved, what amount do Orders and Payments use?",
+      "casual": "Products changed the price after I saved my cart. What do Orders and Payments charge?",
+      "grammar": "Cart saved Products price change Orders Payments use what amount?",
+      "typo": "When Prdoucts changes the price after a cart is saved, what amount do Orders and Payments use?",
+      "polish": "Jakiej kwoty użyją Orders i Payments po zmianie ceny w Products po zapisie koszyka?",
+      "technical": "Products price change after cart save Orders Payments charge"
+    },
+    "qualifiers": [
+      "price",
+      "ceny"
+    ]
+  },
+  {
+    "id": "MULTI-13",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "How does an order in Orders reach Stripe Checkout in Payments? Include states and routes.",
+      "casual": "What statuses and calls get me from Orders to Stripe Checkout in Payments?",
+      "grammar": "Orders created Payments Stripe Checkout how start which status routes?",
+      "typo": "How does an order in Orders reach Stripe Chcekout in Payments? Include states and routes.",
+      "polish": "Jak przejść od utworzenia zamówienia w Orders do sesji Stripe Checkout w Payments? Podaj statusy i endpointy.",
+      "technical": "Orders creation Payments Stripe Checkout endpoints states"
+    },
+    "qualifiers": [
+      "status",
+      "state"
+    ]
+  },
+  {
+    "id": "MULTI-14",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "Which Orders and Payments identifiers let the frontend look up an order and its payment status?",
+      "casual": "Which IDs do I need in Orders and Payments to show the order and whether it was paid?",
+      "grammar": "Orders Payments what IDs frontend read order payment status?",
+      "typo": "Which Orders and Pamyents identifiers let the frontend look up an order and its payment status?",
+      "polish": "Jakich identyfikatorów wymaga odczyt zamówienia i płatności w Orders i Payments przez frontend?",
+      "technical": "Orders Payments frontend order and payment status IDs"
+    },
+    "qualifiers": [
+      "identifier",
+      "id"
+    ]
+  },
+  {
+    "id": "MULTI-15",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "checkout_session",
+    "questions": {
+      "english": "What happens to the order in Orders and the payment in Payments when a Stripe session expires?",
+      "casual": "My Stripe session expired. What do Orders and Payments do to the order and payment?",
+      "grammar": "Stripe session expire Orders Payments order payment state what happens?",
+      "typo": "What happens to the order in Orders and the payment in Pamyents when a Stripe session expires?",
+      "polish": "Co się dzieje z zamówieniem w Orders i płatnością w Payments po wygaśnięciu sesji Stripe?",
+      "technical": "Stripe session expiry Orders Payments states"
+    },
+    "qualifiers": [
+      "expir",
+      "wygaśnięciu"
+    ]
+  },
+  {
+    "id": "MULTI-16",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "webhook",
+    "questions": {
+      "english": "How do Payments and Invoices prevent duplicate fulfillment when Stripe retries a webhook?",
+      "casual": "If Stripe sends a webhook twice how do Payments and Invoices avoid double fulfillment?",
+      "grammar": "Stripe webhook retry Payments Invoices how stop duplicate fulfillment?",
+      "typo": "How do Pamyents and Invoices prevent duplicate fulfillment when Stripe retries a webhook?",
+      "polish": "Jak Payments i Invoices unikają podwójnej realizacji, gdy Stripe ponawia webhook?",
+      "technical": "Payments Invoices Stripe webhook retry fulfillment deduplication"
+    },
+    "qualifiers": [
+      "retry",
+      "retries",
+      "twice",
+      "ponawia"
+    ]
+  },
+  {
+    "id": "MULTI-17",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "Can returning from Stripe alone update Payments and issue an invoice in Invoices?",
+      "casual": "Is the Stripe redirect enough for Payments to change state and Invoices to issue a bill?",
+      "grammar": "Stripe return alone Payments status Invoices invoice created yes?",
+      "typo": "Can returning from Stripe alone update Pamyents and issue an invoice in Invoices?",
+      "polish": "Czy powrót ze Stripe wystarcza do zmiany statusu w Payments i wystawienia faktury w Invoices?",
+      "technical": "Stripe redirect only Payments state Invoices issue invoice"
+    },
+    "qualifiers": [
+      "return",
+      "redirect",
+      "powrót"
+    ]
+  },
+  {
+    "id": "MULTI-18",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "Trace a delayed Stripe success through Payments, Orders and Invoices. Which event triggers fulfillment?",
+      "casual": "Which Stripe event gets Payments, Orders and Invoices moving after a late payment?",
+      "grammar": "Stripe delayed success Payments Orders Invoices which event start fulfillment?",
+      "typo": "Trace a delayed Stripe success through Pamyents, Orders and Invoices. Which event triggers fulfillment?",
+      "polish": "Jak opóźniona płatność Stripe przechodzi przez Payments, Orders i Invoices? Które zdarzenie wyzwala realizację?",
+      "technical": "Payments Orders Invoices delayed Stripe payment success fulfillment trigger"
+    },
+    "qualifiers": [
+      "delayed",
+      "late",
+      "opóźniona"
+    ]
+  },
+  {
+    "id": "MULTI-19",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How does retry work when Payments sets Paid but Invoices fails to issue the invoice?",
+      "casual": "What if Payments got Paid through but Invoices couldn't make the invoice? How do we retry?",
+      "grammar": "Payments Paid done Invoices invoice failed retry how?",
+      "typo": "How does retry work when Pamyents sets Paid but Invoices fails to issue the invoice?",
+      "polish": "Co jeśli Payments oznaczy zamówienie jako Paid, ale Invoices nie wygeneruje faktury? Jak działa retry?",
+      "technical": "Payments Paid success Invoices invoice failure retry"
+    },
+    "qualifiers": [
+      "paid"
+    ]
+  },
+  {
+    "id": "MULTI-20",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "What order state does Payments require for checkout and which state does Invoices require for invoice generation?",
+      "casual": "What state must the order be in for Payments checkout versus Invoices generation?",
+      "grammar": "Order state for Payments checkout and Invoices issue invoice what needed?",
+      "typo": "What order state does Payments require for checkout and which state does Invoices require for invoice geenration?",
+      "polish": "Jakiego statusu zamówienia wymaga checkout w Payments, a jakiego generowanie faktury w Invoices?",
+      "technical": "order states Payments checkout vs Invoices generation"
+    },
+    "qualifiers": [
+      "state",
+      "status"
+    ]
+  },
+  {
+    "id": "MULTI-21",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "order",
+    "questions": {
+      "english": "How do Payments and Invoices react to simultaneous requests for the same order?",
+      "casual": "I sent two requests at once for one order. How do Payments and Invoices cope?",
+      "grammar": "Payments Invoices two calls same order same time what happen?",
+      "typo": "How do Payments and Invoices react to siumltaneous requests for the same order?",
+      "polish": "Jak Payments i Invoices reagują na dwa równoczesne żądania dla tego samego zamówienia?",
+      "technical": "Payments Invoices concurrent requests same order"
+    },
+    "qualifiers": [
+      "simultaneous",
+      "at once",
+      "same time",
+      "równoczesne",
+      "concurrent"
+    ]
+  },
+  {
+    "id": "MULTI-22",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "Compare checkout VAT in Payments with amounts printed by Invoices. What reconciliation is documented?",
+      "casual": "How do Payments checkout taxes match totals from Invoices, and is that documented?",
+      "grammar": "Payments VAT checkout Invoices amounts how match where documented?",
+      "typo": "Compare chcekout VAT in Payments with amounts printed by Invoices. What reconciliation is documented?",
+      "polish": "Porównaj VAT przy checkout w Payments z kwotami na fakturze w Invoices. Jak udokumentowano uzgodnienie?",
+      "technical": "Payments checkout VAT Invoices totals reconciliation evidence"
+    },
+    "qualifiers": [
+      "vat",
+      "tax"
+    ]
+  },
+  {
+    "id": "MULTI-23",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How do I check in Payments and Invoices if a paid order has a PDF? Give methods and paths.",
+      "casual": "Where do I check for the PDF after paying? Need Payments and Invoices URLs and verbs.",
+      "grammar": "Paid order PDF exists how check Payments Invoices methods paths?",
+      "typo": "How do I check in Pamyents and Invoices if a paid order has a PDF? Give methods and paths.",
+      "polish": "Jak sprawdzić w Payments i Invoices, czy opłacone zamówienie ma już PDF? Podaj metody i ścieżki.",
+      "technical": "Payments Invoices paid order PDF availability routes methods"
+    },
+    "qualifiers": [
+      "pdf"
+    ]
+  },
+  {
+    "id": "MULTI-24",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "payment",
+    "questions": {
+      "english": "Does a failed Stripe signature in Payments result in any order status change in Orders or invoice in Invoices?",
+      "casual": "If Payments rejects a Stripe signature, will Orders change status or Invoices issue anything?",
+      "grammar": "Bad Stripe signature Payments Orders status change Invoices create invoice yes?",
+      "typo": "Does a failed Stripe signature in Pamyents result in any order status change in Orders or invoice in Invoices?",
+      "polish": "Czy błędny podpis Stripe w Payments zmienia stan w Orders lub skutkuje fakturą w Invoices?",
+      "technical": "Payments Stripe signature failure Orders status Invoices side effects"
+    },
+    "qualifiers": [
+      "signature",
+      "podpis"
+    ]
+  },
+  {
+    "id": "MULTI-25",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "scenarios",
+    "questions": {
+      "english": "Which BDD scenarios and Allure executions confirm Payments and Invoices integration? Separate definitions from runs.",
+      "casual": "What BDD tests link Payments to Invoices and which actually ran in Allure?",
+      "grammar": "Payments Invoices integration BDD scenarios Allure runs what defined what executed?",
+      "typo": "Which BDD scnearios and Allure executions confirm Payments and Invoices integration? Separate definitions from runs.",
+      "polish": "Jakie scenariusze BDD i wykonania Allure potwierdzają integrację Payments z Invoices? Oddziel definicje od wykonań.",
+      "technical": "Payments Invoices integration BDD definitions vs Allure executions"
+    },
+    "qualifiers": [
+      "allure"
+    ]
+  },
+  {
+    "id": "MULTI-26",
+    "services": [
+      "invoices",
+      "payments",
+      "products",
+      "users"
+    ],
+    "concept": "mobile_phone",
+    "questions": {
+      "english": "Trace buying a phone across Users, Products, Orders and Payments. Cite each service and flag missing links.",
+      "casual": "How do I buy a phone via Users, Products, Orders and Payments? Show sources and gaps.",
+      "grammar": "Buy phone Users Products Orders Payments what steps sources missing links?",
+      "typo": "Trace buying a phone across Users, Prdoucts, Orders and Payments. Cite each service and flag missing links.",
+      "polish": "Jak kupić telefon przez Users, Products, Orders i Payments? Podaj źródła i luki dla każdej usługi.",
+      "technical": "phone purchase Users Products Orders Payments evidence gaps"
+    },
+    "qualifiers": [
+      "buy",
+      "kupić",
+      "purchase"
+    ]
+  },
+  {
+    "id": "MULTI-27",
+    "services": [
+      "invoices",
+      "payments",
+      "products",
+      "users"
+    ],
+    "concept": "dependencies",
+    "questions": {
+      "english": "Which direct calls does Orders make to Products, Users or Payments during a phone purchase? Cite evidence.",
+      "casual": "Does Orders call Products, Users or Payments directly to buy a phone? Show dependencies you can prove.",
+      "grammar": "Orders calls Products Users Payments direct when buy phone what proof?",
+      "typo": "Which direct calls does Orders make to Prdoucts, Users or Payments during a phone purchase? Cite evidence.",
+      "polish": "Które usługi wywołuje bezpośrednio Orders przy zakupie telefonu? Sprawdź Products, Users i Payments bez zgadywania.",
+      "technical": "Orders outgoing calls Products Users Payments phone purchase evidence"
+    },
+    "qualifiers": [
+      "direct",
+      "bezpośrednio",
+      "outgoing"
+    ]
+  },
+  {
+    "id": "MULTI-28",
+    "services": [
+      "invoices",
+      "payments"
+    ],
+    "concept": "invoice",
+    "questions": {
+      "english": "How do Payments and Invoices handle PayPal refunds and credit notes? Explicitly flag undocumented operations.",
+      "casual": "Are PayPal refunds and credit notes documented for Payments and Invoices? What's missing?",
+      "grammar": "Payments Invoices PayPal refunds credit notes how work which missing docs?",
+      "typo": "How do Pamyents and Invoices handle PayPal refunds and credit notes? Explicitly flag undocumented operations.",
+      "polish": "Jak Payments i Invoices obsługują zwroty PayPal i korekty faktur? Wskaż braki w dokumentacji.",
+      "technical": "Payments Invoices PayPal refunds credit notes documentation gaps"
+    },
+    "qualifiers": [
+      "paypal"
+    ]
+  },
+  {
+    "id": "MULTI-29",
+    "services": [
+      "products",
+      "users"
+    ],
+    "concept": "favorite",
+    "questions": {
+      "english": "Do Products and Users share a SQL transaction when saving favorites? Give evidence or identify gaps.",
+      "casual": "When I favorite a phone, do Products and Users use a single SQL transaction? Show proof or gaps.",
+      "grammar": "Products Users favorite phone one SQL transaction shared what evidence missing?",
+      "typo": "Do Products and Users share a SQL transaction when saving faovrites? Give evidence or identify gaps.",
+      "polish": "Czy Products i Users mają wspólną transakcję SQL przy zapisie ulubionego telefonu? Podaj źródła lub wskaż brak dowodów.",
+      "technical": "Products Users favorites shared SQL transaction evidence gaps"
+    },
+    "qualifiers": [
+      "sql"
+    ]
+  },
+  {
+    "id": "MULTI-30",
+    "services": [
+      "invoices",
+      "payments",
+      "products",
+      "users"
+    ],
+    "concept": "checkout",
+    "questions": {
+      "english": "Give a failure matrix for Products, Users, Orders and Payments during checkout with a documented error per service.",
+      "casual": "What can go wrong at checkout in Products, Users, Orders and Payments? Show a table with one real error each.",
+      "grammar": "Checkout failure table Products Users Orders Payments one documented error each what?",
+      "typo": "Give a failure matrix for Prdoucts, Users, Orders and Payments during checkout with a documented error per service.",
+      "polish": "Podaj tabelę błędów checkout dla Products, Users, Orders i Payments z jednym udokumentowanym błędem każdej usługi.",
+      "technical": "checkout failure matrix Products Users Orders Payments documented error per service"
+    },
+    "qualifiers": [
+      "matrix",
+      "table",
+      "tabelę"
+    ]
+  }
+]

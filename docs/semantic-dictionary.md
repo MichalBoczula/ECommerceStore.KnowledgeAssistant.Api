@@ -42,3 +42,32 @@ Run `uv run pytest -q tests/domain/test_semantic_dictionary.py
 tests/application/test_semantic_lookup.py tests/api/test_semantic_lookup_http.py`.
 Exercise competing operations, missing services, ambiguous verbs and real response
 source IDs when extending the dictionary.
+
+## KA-18 • Language normalization and regression cases
+
+The query service creates a normalized copy for follow-up resolution, retrieval
+and planning. Conversation history retains the submitted question. Corrections
+use unique adjacent transpositions of vocabulary words (five or more letters),
+unaccented Polish forms, selected common mistakes and a few sentence openings.
+Known words and ambiguous corrections are skipped. The normalizer preserves
+technical tokens such as paths and quoted examples. It does not translate
+entire sentences or resolve all grammatical errors.
+
+Run `bash scripts/ci.sh test semantic` for the offline language matrix.
+The pull request and main CI matrix publishes `semantic-test-results` and
+requires this suite through the existing unit-test gate. Each test has an ID
+such as `PROD-FAQ-01-polish` or `MULTI-13-typo`.
+
+The checked-in dataset in `evaluation/semantic-660.json` contains 80 original
+English evaluation questions (20 per service) and 30 cross-service topics.
+Each row has six different phrasings covering English, casual language, broken
+grammar, a typo, Polish and technical shorthand. The English or Polish version
+preserves the original browser prompt. The 110 typo cases are fixed examples
+with adjacent letter swaps. They are not generated during CI.
+
+Each case checks normalization stability, a dictionary concept and retention
+of a distinguishing word or fragment. The typo variants must recover the exact
+English text. All 180 cross-service cases check the complete set of explicitly
+named services. Single-service labels correspond to the user's chosen scope.
+This suite does not measure source recall, generation quality or Foundry errors.
+Use the separate DEV browser benchmark for those measurements.

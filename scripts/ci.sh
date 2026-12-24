@@ -30,8 +30,8 @@ case "$command" in
     exit "$status"
     ;;
   test)
-    suite="${2:?Expected domain, application, infrastructure or api}"
-    case "$suite" in domain|application|infrastructure|api) ;; *) echo "Unknown suite: $suite" >&2; exit 2 ;; esac
+    suite="${2:?Expected domain, application, infrastructure, semantic or api}"
+    case "$suite" in domain|application|infrastructure|semantic|api) ;; *) echo "Unknown suite: $suite" >&2; exit 2 ;; esac
     report="artifacts/verification/$suite/results.xml"
     mkdir -p "$(dirname "$report")"
     status=0

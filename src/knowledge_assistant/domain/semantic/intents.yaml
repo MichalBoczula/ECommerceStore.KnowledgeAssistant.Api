@@ -25,3 +25,33 @@ scenarios:
 executions:
   en: [allure, test results, last execution]
   pl: [wyniki testów, ostatnie wykonanie]
+catalog:
+  en: [catalog, catalogue, catalog listing]
+  pl: [katalog, katalogu]
+price:
+  en: [price, prices, pricing]
+  pl: [cena, ceny, cenę, cenie]
+revision:
+  en: [revision, revisions, version history]
+  pl: [wersje, wersji, rewizja, rewizje]
+registration:
+  en: [registration, sign up, signup]
+  pl: [rejestracja, rejestracji, rejestrację]
+account:
+  en: [account, accounts]
+  pl: [konto, konta, koncie]
+concurrency:
+  en: [concurrent, concurrency, simultaneous]
+  pl: [równoczesny, równoczesne, współbieżność]
+generation:
+  en: [generation, generate, generating]
+  pl: [generowanie, generowania, wygenerować]
+checkout:
+  en: [checkout, check out]
+  pl: [checkout, checkoutu, finalizacja zakupu]
+quantity:
+  en: [quantity, quantities]
+  pl: [ilość, ilości]
+tax_identifier:
+  en: [tax identifier, tax ID, tax number]
+  pl: [nip, numer podatkowy]

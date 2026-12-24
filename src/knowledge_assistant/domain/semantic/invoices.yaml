@@ -3,13 +3,13 @@ order:
   pl: [zamówienie, zamówienia, zamówień]
 shopping_cart:
   en: [shopping cart, cart, basket]
-  pl: [koszyk, koszyka, koszyku]
+  pl: [koszyk, koszyka, koszyku, koszykiem]
 invoice:
-  en: [invoice, invoices]
-  pl: [faktura, fakturę, faktury, faktur]
+  en: [invoice, invoices, invoicing]
+  pl: [faktura, fakturę, faktury, faktur, fakturze, fakturą]
 billing_profile:
   en: [billing profile, client data version]
-  pl: [dane do faktury, profil rozliczeniowy]
+  pl: [dane do faktury, danych do faktury, profil rozliczeniowy, profilu rozliczeniowego]
 invoice_pdf:
   en: [invoice pdf]
   pl: [pdf faktury]
