@@ -8,8 +8,8 @@ money:
   en: [amount, charge, total, totals, currency, minor units, order money]
   pl: [kwota, kwoty, kwotę, obciążenia, waluta, waluty, grosze]
 order_state:
-  en: [order status, order state, order what state, state of the order, order be in, order eligibility]
-  pl: [stan zamówienia, status zamówienia, stanie zamówienia]
+  en: [order status, order state, order what state, state of the order, order be in, order eligibility, paid order, created order, order in paid status, order in created status, order is paid, order is already paid, order is created]
+  pl: [stan zamówienia, status zamówienia, stanie zamówienia, opłacone zamówienie, zamówienie jest opłacone, zamówienie ze statusem, zamówienie w stanie, zamówienie ma status]
 payment_state:
   en: [payment status, payment state, payment successful, payment success, money has not cleared, uncleared]
   pl: [stan płatności, status płatności, sukces płatności, rozliczeniem]

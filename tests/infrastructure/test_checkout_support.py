@@ -103,3 +103,13 @@ def test_compact_gherkin_preserves_values_and_unknown_metadata():
     assert json.loads(_compact_table(json.dumps(table))) == {"dataTable": [["2.00 PLN"]]}
     cell["location"] = 123
     assert _compact_table(json.dumps(table)) == json.dumps(table)
+
+
+def test_checkout_status_with_explicit_values():
+    for question in (
+        "Can an order in Paid status start checkout?",
+        "Can a Created order reserve a Stripe session?",
+        "Czy opłacone zamówienie pozwala na rezerwację sesji Stripe?",
+        "Czy zamówienie ze statusem Created może przejść do checkoutu?",
+    ):
+        assert checkout_topic(normalize_question(question)) == "state"
