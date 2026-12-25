@@ -1,7 +1,7 @@
 # KA-17 • Semantic dictionary
 
-The API loads six version-controlled YAML files from
-`src/knowledge_assistant/domain/semantic/` once per worker. The wheel includes all six.
+The API loads eight version-controlled YAML files from
+`src/knowledge_assistant/domain/semantic/` once per worker. The wheel includes all eight.
 Edit the appropriate file, run the tests and deploy the API. Vocabulary changes alone
 require no search index or embedding updates.
 
@@ -179,3 +179,32 @@ and token usage when returned by the provider. knowledge_interpretation records
 accepted selections. Estimate added generation cost from the deployment rates
 and observed token counts. Validate live latency and answer quality separately
 from offline tests, which use simulated Foundry responses.
+
+
+## KA-41 • Products and Payments business topics
+
+The additional `products_topics.yaml` and `payments_topics.yaml` files describe
+Polish and English phrases for scoped retrieval. Each topic has a service and
+a name. Keep facts, FAQ IDs and evidence paths out of the vocabulary.
+
+For a new scoped question, the service tries to resolve a single business role
+against the active operation map before calling the optional interpreter.
+Revision ordering targets phone history. A top list uses a different operation.
+A question about saving a price can refer to either creation or an update, so
+both write operations may move up if already present. A listing quantity rule
+alone does not establish a constraint on money.
+
+A checkout redirect field points to session creation. A question about whether
+returning changes payment state points to payment events. An invoice recovery
+question can refer to a worker and gets lexical expansion without assuming an
+HTTP contract. The original question still reaches the answer planner.
+
+When a unique contract is available and search returned evidence, the API can
+include that contract and promote documents explicitly linked by operation ID.
+The candidate limit still applies. Missing or conflicting roles retain ordinary
+routing. Exact routes, cross-service planning and follow-ups bypass this scoped
+ranking step. The business vocabulary requires no new search index.
+
+Run `pytest -q tests/domain/test_business_topics.py tests/application/test_topic_ranking.py tests/semantic`.
+The language matrix checks interpretation. Use a separate live benchmark to
+measure citations and answer quality.

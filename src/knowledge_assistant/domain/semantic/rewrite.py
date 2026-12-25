@@ -3,6 +3,7 @@
 import re
 
 from . import dictionary, words
+from .topics import business_topics
 
 # Search vocabulary only. Do not encode expected answers, operation IDs or document IDs.
 _TERMS = {
@@ -64,6 +65,12 @@ def lexical_query(question: str, service: str) -> str:
         # Keep the specific tax identifier ahead of generic payment and amount terms.
         return question
     labels = [label for pattern, label in _PATTERNS[service] if pattern.search(question)]
+    if service == "payments":
+        topics = business_topics(question, service)
+        if "invoice_recovery" in topics:
+            labels.insert(0, "invoice fulfillment retry recovery")
+        elif "order_state" in topics and "hosted" in topics:
+            labels.insert(0, "order status checkout eligibility")
     # Generic entity words can bury specific field names and identifiers.
     # Prefer the narrowest known concept over a generic resource synonym.
     entities = []
