@@ -8,12 +8,13 @@ from knowledge_assistant.application.services.evidence_catalog import (
     requests_http_response,
 )
 from knowledge_assistant.domain.faq import (
+    alternative_sources,
     exact_faq_examples,
-    matches_faq,
+    faq_aliases,
     operation_example,
     question_key,
 )
-from knowledge_assistant.domain.faq_relevance import preferred_source
+from knowledge_assistant.domain.faq_relevance import preferred_match
 from knowledge_assistant.domain.models import Corpus, Document
 
 
@@ -26,7 +27,13 @@ def expand_context(
         if doc.source.service == query.service and doc.source.snapshot_id == query.snapshot_id
     ]
     question = question_key(query.question)
-    matched_faq = [doc for doc in scoped if matches_faq(doc, question)]
+    exact = [
+        (doc, key)
+        for doc in scoped
+        for key, alias in faq_aliases(doc).items()
+        if question_key(alias) == question
+    ]
+    matched_faq = [doc for doc, _ in exact]
     contracts = lookup_contracts(query.question, scoped)
     validation_requested = intent(query.question).validation
     references = [example for doc in matched_faq for example in exact_faq_examples(doc, question)]
@@ -52,7 +59,9 @@ def expand_context(
             case = definitions.get(ids[0]) if len(ids) == 1 else None
             if case and run.id in case.payload.get("executionDocumentIds", []):
                 examples.append(case)
-    if contracts:
+    if contracts and not (
+        exact and exact[0][0].payload.get("faqAlternativeIds", {}).get(exact[0][1])
+    ):
         if is_get_lookup(query.question) and len(contracts) == 1:
             operation = contracts[0].operation_id
             linked = [
@@ -83,7 +92,10 @@ def expand_context(
         )[:limit]
     if not hits and not matched_faq:
         return []
-    anchors = matched_faq or preferred_source(question, scoped, hits)
+    match = exact[0] if exact else preferred_match(question, scoped, hits)
+    anchors = [match[0]] if match else []
+    if match and match[1]:
+        anchors.extend(alternative_sources(match[0], match[1], {d.id: d for d in scoped}))
     seeds = list({doc.id: doc for doc in [*anchors, *hits]}.values())[: max(1, limit // 2)]
     # Keep the originating retrieval rank when several operations compete for space.
     operation_rank: dict[str, int] = {}
@@ -120,7 +132,7 @@ def expand_context(
             )
     candidates = [doc for _, doc in sorted(ranked, key=lambda pair: pair[0])]
     result, seen = [], set()
-    for doc in [*matched_faq, *examples, *seeds, *candidates, *hits]:
+    for doc in [*anchors, *examples, *seeds, *candidates, *hits]:
         if doc.id not in seen:
             seen.add(doc.id)
             result.append(doc)

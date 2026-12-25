@@ -13,7 +13,7 @@ Service = Literal["products", "users", "invoices", "payments"]
 
 
 class FaqTarget(Model):
-    kind: Literal["api_contract", "validation", "scenario"]
+    kind: Literal["api_contract", "validation", "scenario", "flow"]
     reference: str = Field(min_length=1)
 
 
@@ -27,6 +27,7 @@ class FaqEntry(Model):
     service: Service
     question: str = Field(min_length=3, max_length=4000)
     target: FaqTarget
+    alternatives: list[FaqTarget] = Field(default_factory=list, max_length=4)
     allure_examples: list[AllureExample] = Field(default_factory=list)
 
 
@@ -39,6 +40,10 @@ class FaqCatalog(Model):
     def unique_entries(self):
         if len({entry.id for entry in self.entries}) != len(self.entries):
             raise ValueError("FAQ IDs must be unique")
+        for entry in self.entries:
+            targets = [entry.target, *entry.alternatives]
+            if len({(t.kind, t.reference) for t in targets}) != len(targets):
+                raise ValueError(f"FAQ {entry.id} has duplicate targets")
         keys = {(entry.service, question_key(entry.question)) for entry in self.entries}
         if len(keys) != len(self.entries):
             raise ValueError("FAQ questions must be unique per service")
@@ -48,6 +53,14 @@ class FaqCatalog(Model):
 def _references(document: Document) -> set[str]:
     if document.kind == "api_contract":
         return {document.operation_id} if document.operation_id else set()
+    if document.kind == "flow":
+        value = document.payload.get("value", {})
+        if not isinstance(value, dict):
+            return {document.title}
+        return {
+            document.title,
+            *(v for v in (value.get("id"), value.get("actionName")) if isinstance(v, str) and v),
+        }
     if document.kind == "validation":
         return {document.title, *document.payload.get("aliases", [])}
     if document.kind in {"scenario", "execution"}:
@@ -60,26 +73,43 @@ def attach_faq(corpus: Corpus, catalog: FaqCatalog) -> None:
     by_id = {}
     for document in corpus.documents:
         if document.source.snapshot_id == corpus.snapshot_id:
+            if document.id in by_id:
+                raise ValueError("Duplicate FAQ document identity")
             by_id[document.id] = document
             for reference in _references(document):
                 by_target[document.source.service, document.kind, reference].append(document)
     attached = defaultdict(dict)
     examples = defaultdict(dict)
+    alternatives = defaultdict(dict)
     services = {document.source.service for document in by_id.values()}
     for entry in catalog.entries:
         if entry.service not in services:
             continue
-        candidates = by_target[entry.service, entry.target.kind, entry.target.reference]
-        if len(candidates) != 1:
-            raise ValueError(f"FAQ {entry.id} needs exactly one matching LiveDocs source")
-        target_id = candidates[0].id
+        resolved = []
+        for target in [entry.target, *entry.alternatives]:
+            candidates = by_target[entry.service, target.kind, target.reference]
+            if len(candidates) != 1:
+                raise ValueError(
+                    f"FAQ {entry.id} needs exactly one matching source for {target.reference}"
+                )
+            resolved.append(candidates[0].id)
+        if len(set(resolved)) != len(resolved):
+            raise ValueError(f"FAQ {entry.id} references the same document twice")
+        target_id, *others = resolved
+        if others:
+            alternatives[target_id][entry.id] = others
         attached[target_id][entry.id] = entry.question
         if entry.allure_examples:
             examples[target_id][entry.id] = [
                 _match_example(entry, example, by_target, by_id)
                 for example in entry.allure_examples
             ]
-    for document in corpus.documents:
+    # Validate the entire catalog before replacing any existing associations.
+    for document in by_id.values():
+        for key in ("faqAliases", "faqAllureExamples", "faqAlternativeIds"):
+            document.payload.pop(key, None)
+        if document.id in alternatives:
+            document.payload["faqAlternativeIds"] = dict(sorted(alternatives[document.id].items()))
         if document.id in attached:
             document.payload["faqAliases"] = dict(sorted(attached[document.id].items()))
         if document.id in examples:

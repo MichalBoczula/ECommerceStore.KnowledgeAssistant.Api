@@ -14,6 +14,7 @@ from ..contracts import Answer, Query
 from ..services.claim_verification import verify_edges
 from ..services.dependency_answers import dependency_sources
 
+_EXCLUDED = {"faqAliases", "faqAllureExamples", "faqAlternativeIds", "provenance"}
 RUBRIC = "ka-32-v1"
 Grade = Literal["poor", "partial", "good"]
 METRICS = ("relevance", "groundedness", "completeness", "citations")
@@ -83,11 +84,7 @@ def evidence_packet(query: Query, answer: Answer, corpus: Corpus, graph: Depende
                 "kind": doc.kind,
                 "title": doc.title,
                 "content": doc.content,
-                "payload": {
-                    k: v
-                    for k, v in doc.payload.items()
-                    if k not in {"faqAliases", "faqAllureExamples", "provenance"}
-                },
+                "payload": {k: v for k, v in doc.payload.items() if k not in _EXCLUDED},
             }
         )
     bindings = []

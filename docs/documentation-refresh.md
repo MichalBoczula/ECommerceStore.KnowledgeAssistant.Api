@@ -17,7 +17,10 @@ Azure Storage backend, or delete source archives/old index scopes.
 4. Ingest every selected archive with existing identity/checksum/inventory validation.
    Missing Users or other archives block the complete candidate; services are not omitted.
    Use `knowledge/faq-en.json` to associate English questions with verified OpenAPI,
-   validation and BDD sources. Search indexes the questions under those source identities.
+   validation, flow and BDD sources. Search indexes each question on its primary target only.
+   Optional `alternatives` list up to four reviewed sources for that specific question.
+   Each reference must resolve uniquely within the same service and snapshot.
+   Changing the mapping requires rebuilding the corpus and refreshing the index.
    The same catalog maps FAQs to stable Allure scenario IDs. Ingestion resolves the
    IDs against the selected bundle and records the observed test name, status and
    Behaviors URL in `faqAllureExamples` in the ingestion report.

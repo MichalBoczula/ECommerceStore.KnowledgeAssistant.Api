@@ -408,3 +408,31 @@ Check `representation`, `packetBytes`, usage and model context capacity before s
 up. A byte budget does not guarantee token fit. This mode can cost more. Compare it
 separately because the judge must interpret references. It does not change online
 retrieval or the input limits for answer generation.
+
+## KA-42 FAQ source matching
+
+Keep one primary target per FAQ. Approve an alternative only after checking that it
+directly addresses the question. A shared operation, a related Allure example or
+a neighbouring scenario alone is insufficient. For example, a list size policy
+cannot establish a rule about zero prices. The creation contract documents input
+constraints but cannot by itself establish what persisted at runtime.
+
+Exact matches and confident paraphrases can include approved alternatives within
+the retrieval limit. Ambiguous questions sharing a target do not inherit each
+other's links. The FAQ retrieval report keeps `rank`, `first`, `topFive` and
+`retrieved` for the current primary. `approvedRank` records the earliest approved
+hit including that primary. `anyApproved` counts each question once. Older
+corpora without alternatives have identical strict and inclusive scores.
+
+Replay a complete KA-40 capture from the repository root with its original corpus:
+
+```sh
+uv run python scripts/replay-faq-citations.py --corpus data/corpus.json \
+  --cases capture/cases.json --answers capture/answers > replay.json
+```
+
+This checks section citations against pinned sources and verifies the saved
+`legacy` hits before reporting `primary` and `anyApproved`. Multi-service cases
+still require every expected service. Missing answers count as misses.
+Replay measures changes to attribution on fixed answers. Use fresh questions
+and separate judge results to assess answer quality after a refresh.

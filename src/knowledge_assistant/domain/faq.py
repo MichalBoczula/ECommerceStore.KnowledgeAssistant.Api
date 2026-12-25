@@ -1,3 +1,4 @@
+from .errors import EvidenceVerificationError
 from .models import Document
 
 
@@ -31,3 +32,24 @@ def operation_example(document: Document) -> list[dict]:
 
 def matches_faq(document: Document, key: str) -> bool:
     return any(question_key(alias) == key for alias in faq_aliases(document).values())
+
+
+def alternative_sources(
+    primary: Document, faq_id: str, by_id: dict[str, Document]
+) -> list[Document]:
+    """Resolve only reviewed links belonging to this FAQ in the active scope."""
+    ids = primary.payload.get("faqAlternativeIds", {}).get(faq_id, [])
+    result = []
+    seen = {primary.id}
+    for identity in ids:
+        doc = by_id.get(identity)
+        if (
+            doc is None
+            or identity in seen
+            or doc.source.service != primary.source.service
+            or doc.source.snapshot_id != primary.source.snapshot_id
+        ):
+            raise EvidenceVerificationError("Invalid FAQ alternative")
+        seen.add(identity)
+        result.append(doc)
+    return result
