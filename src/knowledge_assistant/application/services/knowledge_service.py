@@ -107,7 +107,27 @@ class KnowledgeService:
         def retrieve(query: Query) -> list[Document]:
             docs = self._retrieve(query, search_fn)
             if follow:
-                return follow.select(docs)
+                selected = follow.select(docs)
+                if selected or follow.kind != "tests" or body.service != "all":
+                    return selected
+                # A cross-service branch may have retrieved only contracts. Recover
+                # explicit links from the pinned snapshot, never by title similarity.
+                targets = {
+                    op.operation_id
+                    for op in follow.candidates
+                    if op.source.service == query.service and op.operation_id
+                }
+                if not targets:
+                    return []
+                linked = [
+                    doc
+                    for doc in self.corpus.documents
+                    if doc.source.service == query.service
+                    and doc.source.snapshot_id == query.snapshot_id
+                    and doc.kind in {"scenario", "execution"}
+                    and targets.intersection(doc.payload.get("operationIds") or [])
+                ]
+                return follow.select(linked)[: self._limit(query)]
             if hints:
                 pinned = [d for d in hints if d.source.service == query.service]
                 linked = []

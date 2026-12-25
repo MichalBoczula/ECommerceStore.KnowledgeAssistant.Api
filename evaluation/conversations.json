@@ -1,0 +1,167 @@
+[
+  {
+    "id": "products-contract",
+    "service": "products",
+    "turns": [
+      {
+        "question": "POST /mobile-phones",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "products"
+        ],
+        "operation": "POST /mobile-phones"
+      },
+      {
+        "question": "Pokaż odpowiedź JSON",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "products"
+        ],
+        "operation": "POST /mobile-phones"
+      }
+    ]
+  },
+  {
+    "id": "users-contract",
+    "service": "users",
+    "turns": [
+      {
+        "question": "POST /customers",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "users"
+        ],
+        "operation": "POST /customers"
+      },
+      {
+        "question": "Show me the response",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "users"
+        ],
+        "operation": "POST /customers"
+      }
+    ]
+  },
+  {
+    "id": "invoices-contract",
+    "service": "invoices",
+    "turns": [
+      {
+        "question": "GET /invoices/{invoiceId}/pdf",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "invoices"
+        ],
+        "operation": "GET /invoices/{invoiceId}/pdf"
+      },
+      {
+        "question": "Pokaż odpowiedź JSON",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "invoices"
+        ],
+        "operation": "GET /invoices/{invoiceId}/pdf"
+      }
+    ]
+  },
+  {
+    "id": "payments-contract",
+    "service": "payments",
+    "turns": [
+      {
+        "question": "POST /payments/{order_id}/checkout",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "payments"
+        ],
+        "operation": "POST /payments/{order_id}/checkout"
+      },
+      {
+        "question": "Show me the response",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "payments"
+        ],
+        "operation": "POST /payments/{order_id}/checkout"
+      }
+    ]
+  },
+  {
+    "id": "products-constraint",
+    "service": "products",
+    "turns": [
+      {
+        "question": "GET /mobile-phones",
+        "sections": [
+          "api_contract"
+        ],
+        "services": [
+          "products"
+        ]
+      },
+      {
+        "question": "What if amount is 0?",
+        "sections": [
+          "explanation"
+        ],
+        "services": [
+          "products"
+        ]
+      },
+      {
+        "question": "Show related tests",
+        "sections": [
+          "scenario"
+        ],
+        "services": [
+          "products"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkout-services",
+    "service": "all",
+    "turns": [
+      {
+        "question": "Explain checkout across Products, Orders and Payments",
+        "sections": [
+          "explanation"
+        ],
+        "services": [
+          "products",
+          "payments",
+          "invoices"
+        ]
+      },
+      {
+        "question": "Show related tests",
+        "sections": [
+          "scenario"
+        ],
+        "services": [
+          "products",
+          "payments",
+          "invoices"
+        ]
+      }
+    ]
+  }
+]

@@ -200,3 +200,113 @@ def test_review_and_provider_errors_not_counted_as_pass(subject):
 def test_invalid_verdict(change):
     with pytest.raises(ValueError):
         Verdict(**{**GOOD, **change}).result(1)
+
+
+def test_lossless_packet_nested_duplicates_and_utf8():
+    from knowledge_assistant.application.evaluation.packets import prepare
+
+    nested = {"rules": ["ż" * 14000] * 3}
+    content = "Nagłówek\n" + json.dumps(nested, ensure_ascii=False, indent=2)
+    doc = {"content": content, "payload": {"value": nested, "second": nested}}
+    packet = {"answer": {"sections": [{"sourceIds": ["s1"]}]}, "documents": [doc]}
+    data, mode = prepare(packet)
+    assert mode == "shared" and len(data) < 128000
+    result = json.loads(data)
+
+    def expand(v):
+        if isinstance(v, list):
+            return [expand(x) for x in v]
+        if isinstance(v, dict):
+            if "$shared" in v:
+                return expand(result["sharedValues"][v["$shared"]])
+            return {k: expand(x) for k, x in v.items()}
+        return v
+
+    restored = expand(result["documents"][0])
+    text = restored["content"]
+    restored["content"] = text["prefix"] + json.dumps(
+        text["json"], indent=2, ensure_ascii=text["ascii"]
+    )
+    assert restored == doc and result["answer"] == packet["answer"]
+    doc["payload"]["$shared"] = 0
+    assert prepare(packet)[1] == "original"
+
+
+def test_extended_requires_opt_in_and_preserves_cutoff(subject):
+    service, q, answer = subject
+    answer.limitations = ["x" * 150000]
+    client = Mock()
+    client.responses.parse.return_value = SimpleNamespace(
+        status="completed", usage=None, output_parsed=Verdict(**GOOD)
+    )
+    assert judge.review(service, client, "reviewer", q)["outcome"] == "over_budget"
+    assert judge.review(service, client, "reviewer", q, extended=True)["outcome"] == "pass"
+    assert client.responses.parse.call_args.kwargs["max_output_tokens"] == 4096
+    answer.limitations = ["ą" * 200000]
+    assert judge.review(service, client, "reviewer", q, extended=True)["outcome"] == "over_budget"
+    assert client.responses.parse.call_count == 1
+
+
+def test_offline_conversation_cli(monkeypatch, tmp_path):
+    report = tmp_path / "report.json"
+    monkeypatch.setattr(judge, "openai_client", lambda *_: pytest.fail("provider called"))
+    command(
+        monkeypatch,
+        report,
+        "--suite",
+        "evaluation/conversations.json",
+        "--case-id",
+        "products-contract",
+        "--conversations",
+        "--offline",
+    )
+    data = json.loads(report.read_bytes())
+    assert data["summary"]["successfulConversations"] == 1
+    assert data["summary"]["successfulFollowUps"] == 1
+    assert data["summary"]["graded"] == 0
+    assert "Pokaż" not in report.read_text()
+    with pytest.raises(SystemExit) as exc:
+        command(
+            monkeypatch,
+            report,
+            "--suite",
+            "evaluation/conversations.json",
+            "--case-id",
+            "products-contract",
+            "--conversations",
+            "--offline",
+            "--max-cases",
+            "1",
+        )
+    assert exc.value.code == 2
+
+
+def test_conversation_checks_continuity_before_sending_history(subject):
+    from knowledge_assistant.infrastructure.evaluation.conversations import (
+        Dialogue,
+        evaluate_dialogues,
+    )
+
+    service, q, answer = subject
+    client = Mock()
+    client.responses.parse.return_value = SimpleNamespace(
+        status="completed", usage=None, output_parsed=Verdict(**GOOD)
+    )
+    args = SimpleNamespace(offline=False, judge_deployment="reviewer", extended_packets=False)
+    case = Dialogue(
+        id="test",
+        service="products",
+        turns=[
+            dict(question=t, sections=["api_contract"], services=["products"])
+            for t in (q.question, "Show the response")
+        ],
+    )
+    rows, summary = evaluate_dialogues(service, client, args, [case], judge.assess)
+    assert summary["successfulConversations"] == 1
+    assert service.query.call_args.args[0].conversation == answer.conversation
+    packet = json.loads(client.responses.parse.call_args.kwargs["input"])
+    assert packet["previousQuestions"] == [q.question] and "expectedServices" not in packet
+    answer.conversation.snapshot_id = "changed"
+    rows, summary = evaluate_dialogues(service, client, args, [case], judge.assess)
+    assert [r["outcome"] for r in rows] == ["context_mismatch", "blocked"]
+    assert client.responses.parse.call_count == 2

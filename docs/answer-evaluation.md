@@ -343,9 +343,9 @@ you increase `--max-cases`. For a full run omit the filters, set `--max-cases 66
 and choose a new report path. The suite contains 120 variants per service plus 180
 cross-service queries under `all`. Expected services are report metadata only.
 
-Even local retrieval and evidence generation (the defaults) incur Azure judge charges.
+Unless you select offline conversation checks, local retrieval and evidence generation still incur Azure judge charges.
 Allow for generation costs plus at most one judge request per case, capped at 128000
-UTF-8 input data bytes and 1500 output tokens. Review sends the question, answer
+UTF-8 input data bytes by default and 4096 output tokens. Review sends the question, answer
 sections, limitations, verified bindings and cited documents to Azure with storage
 disabled. Use an approved snapshot. Oversized evidence is skipped intact.
 
@@ -366,3 +366,45 @@ Judge token totals reflect returned usage only. Timings separate answer and judg
 Reports omit raw prompts, responses and provider errors. Reports are written atomically
 after the run. Exit 0 means all passed, 1 means at least one review or ungraded case,
 and 2 indicates setup failure.
+
+### KA-39 conversation replay
+
+Run the six conversations locally against the verified four-service snapshot. This
+uses no judge, Azure retrieval or answer model.
+
+```powershell
+uv run knowledge judge --conversations --offline --max-cases 13 `
+  --suite evaluation/conversations.json --corpus artifacts/active-corpus.json `
+  --ingestion-report artifacts/ingestion-report.json `
+  --report artifacts/evaluation/conversations-local.json
+```
+
+For the synthetic CI smoke test use `--allow-demo --corpus examples/demo-corpus.json`
+instead of the two corpus arguments and select `--case-id products-contract`.
+For paid evaluation replace `--offline` with `--judge-deployment "$env:KA_JUDGE_DEPLOYMENT"`
+and optionally select Azure retrieval and Foundry generation. Choose a separate report.
+The maximum case count includes every turn. Each conversation starts fresh. The runner
+chains actual returned context, checks service, snapshot, original topic, operation
+identity and retained constraints, and validates citations against the corpus. It checks
+expected section types, cited services and optional method/path locally. Unsupported
+follow-up wording fails preflight. Unexpected clarification or lost scope stops the
+chain and marks remaining turns blocked. This suite covers stable scopes, not deliberate
+topic changes. Earlier questions give the judge context. It evaluates each current
+answer using its own evidence and does not receive expected results.
+
+`successfulConversations` requires all turns to meet their checks and, in paid mode,
+receive a pass. `successfulFollowUps` excludes opening questions. `firstMissLastSuccess`
+compares different turns and does not certify resolution of the original failure.
+Offline checks never create grades. A verified partial answer can satisfy a structural
+check. Compare results with the same suite, judge settings and snapshot.
+
+### Extended evidence
+
+Use `--extended-packets` to opt into up to 384000 UTF-8 data bytes per turn. Packets
+above 128000 bytes first share identical document values by zero-based reference and
+preserve round-trippable JSON content. Questions, answer sections and verified bindings
+remain intact. Larger packets still return `over_budget` without a judge request.
+Check `representation`, `packetBytes`, usage and model context capacity before scaling
+up. A byte budget does not guarantee token fit. This mode can cost more. Compare it
+separately because the judge must interpret references. It does not change online
+retrieval or the input limits for answer generation.
