@@ -12,16 +12,37 @@ from knowledge_assistant.domain.models import Source
 from ..contracts import Answer, DependencyEdge, ExplanationSection, Query
 from .query_planning import SERVICE_NAMES
 
-_INTENT = re.compile(
-    r"\b(dependenc(?:y|ies)|depends? on|dependent on|calls?|invokes?|downstream|upstream|"
-    r"impact|affected|path from|service graph|uses?|called by|zale[zż]\w*|wywo[łl]\w*|wp[łl]yw\w*|"
-    r"korzysta\w* z|[śs]cie[zż]k\w*|graf us[łl]ug)\b|→|->",
+_SERVICE_OBJECT = "|".join(pattern for _, pattern in SERVICE_NAMES.values())
+# A value or transaction shared by services is not itself a dependency.
+_SERVICE_TARGET = re.compile(
+    rf"\b(?:calls?|uses?|korzysta\w* z)\s+(?:(?:directly|the|service|serwisu|us[łl]ugi)\s+)*"
+    rf"(?:{_SERVICE_OBJECT})\b",
     re.I,
 )
+_TOPOLOGY = re.compile(
+    r"\b(depends? on|dependent on|invokes?|upstream|"
+    r"(?:direct|outgoing|incoming|indirect) calls?|calls? (?:from|between|to)|"
+    r"impact|affected|path from|service graph|called by|wywo[łl]\w*|wp[łl]yw\w*|"
+    r"[śs]cie[zż]k\w* (?:od|z|mi[eę]dzy))\b|→|->",
+    re.I,
+)
+# Singular wywołuje asks for targets in "które usługi wywołuje X".
+# Plural wywołują asks for callers. Keep the two forms distinct even without accents.
 _REVERSE = re.compile(
-    r"\b(who|what(?: services?)?|which services?|kto|co|kt[oó]re (?:us[łl]ugi|serwisy))\s+"
-    r"(?:depends? on|calls?|uses?|invokes?|wywo[łl]\w*|zale[zż]\w*|korzysta\w*)\b"
+    r"\b(who|what services?|which services?|kto|co)\s+"
+    r"(?:depends? on|calls?|uses?|invokes?|"
+    r"wywo[łl]\w*|zale[zż]\w*|korzysta\w*)\b"
+    rf"|\bwhat (?:calls?|uses?|invokes?|depends? on) (?:the )?(?:{_SERVICE_OBJECT})\b"
+    r"|\bkt[oó]re (?:us[łl]ugi|serwisy) (?:bezpo[śs]rednio )?"
+    r"(?:wywo[łl]uj[ąa]|zale[zż]\w*|korzysta\w*)\b"
     r"|\b(impact|affected|upstream|wp[łl]yw\w*|called by)\b",
+    re.I,
+)
+_OUTGOING = re.compile(
+    r"\b(?:what|which) services? do(?:es)? [^?.!]+? (?:call|use|invoke)\b"
+    r"|\b(?:what|which) (?:direct )?calls does [^?.!]+? make\b"
+    r"|\bwhat does [^?.!]+? (?:call|invoke)\b"
+    r"|\b(?:co|kt[oó]re (?:us[łl]ugi|serwisy)) (?:bezpo[śs]rednio )?wywo[łl]uje\b",
     re.I,
 )
 _DIRECT = re.compile(r"\b(direct(?:ly)?|bezpo[śs]redni\w*|calls?|invokes?|wywo[łl]\w*)\b", re.I)
@@ -35,14 +56,17 @@ def dependency_question(question: str) -> bool:
         r"dependenc|zale[zż]|who calls|kto wywo", question, re.I
     ):
         return False
-    if not _INTENT.search(question):
-        return False
-    # Keep ordinary questions such as "How do I call GET /orders?" on API lookup.
+    if re.search(
+        r"\b(?:dependenc(?:y|ies)|zale[zż]\w*|graf us[łl]ug|service graph|downstream)\b",
+        question,
+        re.I,
+    ):
+        return True
+    if _OUTGOING.search(question) or _REVERSE.search(question):
+        return True
     return bool(
-        re.search(r"dependenc|zale[zż]|graf us|service graph", question, re.I)
-        or len(_services(question)) >= 2
-        or _REVERSE.search(question)
-        or re.search(r"what does .* call|co wywo[łl]uje|downstream", question, re.I)
+        (_TOPOLOGY.search(question) or _SERVICE_TARGET.search(question))
+        and len(_services(question)) >= 2
     )
 
 
