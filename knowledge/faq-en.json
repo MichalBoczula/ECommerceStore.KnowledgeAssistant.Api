@@ -70,13 +70,19 @@
       "service": "products",
       "question": "Is a price of zero valid for a mobile phone?",
       "target": {
-        "kind": "validation",
-        "reference": "AmountValidationPolicy"
+        "kind": "api_contract",
+        "reference": "CreateMobilePhone"
       },
       "allureExamples": [
         {
           "scenarioId": "REF07_CreateMobilePhone_01",
           "coverage": "related"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "CreateMobilePhoneCommand"
         }
       ]
     },
@@ -106,6 +112,16 @@
         {
           "scenarioId": "REF07_GetMobilePhones_01"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetMobilePhonesQuery"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF07_GetMobilePhones_01"
+        }
       ]
     },
     {
@@ -133,6 +149,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF08_GetTopMobilePhones_200_Inactive"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetMobilePhoneByIdQuery"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF08_GetTopMobilePhones_200_Inactive"
         }
       ]
     },
@@ -162,6 +188,12 @@
         {
           "scenarioId": "REF07_GetMobilePhonesByIds_02",
           "coverage": "related"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetMobilePhoneByIdsQuery"
         }
       ]
     },
@@ -194,6 +226,12 @@
         {
           "scenarioId": "REF07_Filter_EqualBounds"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetFilteredMobilePhonesQuery"
+        }
       ]
     },
     {
@@ -223,6 +261,12 @@
           "scenarioId": "REF07_GetMobilePhoneHistory_01",
           "coverage": "related"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetMobilePhoneHistoryQuery"
+        }
       ]
     },
     {
@@ -239,6 +283,12 @@
         },
         {
           "scenarioId": "REF08_GetTopMobilePhones_200_StableTie"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "GetTopMobilePhonesQuery"
         }
       ]
     },
@@ -268,6 +318,16 @@
         {
           "scenarioId": "REF08_UpdateMobilePhone_200_Unchanged"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "UpdateMobilePhoneCommand"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF08_UpdateMobilePhone_200_Unchanged"
+        }
       ]
     },
     {
@@ -282,6 +342,16 @@
         {
           "scenarioId": "REF07_DeleteMobilePhone_01"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "DeleteMobilePhoneCommand"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF07_DeleteMobilePhone_01"
+        }
       ]
     },
     {
@@ -295,6 +365,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF08_DeleteMobilePhone_200_Repeated"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "DeleteMobilePhoneCommand"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF08_DeleteMobilePhone_200_Repeated"
         }
       ]
     },
@@ -922,6 +1002,12 @@
         {
           "scenarioId": "PAY21-01"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY21-01"
+        }
       ]
     },
     {
@@ -988,6 +1074,12 @@
         {
           "scenarioId": "PAY05-04"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY21-02"
+        }
       ]
     },
     {
@@ -1004,6 +1096,12 @@
         },
         {
           "scenarioId": "PAY21-03"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY21-03"
         }
       ]
     },
@@ -1078,6 +1176,12 @@
         {
           "scenarioId": "PAY22-04"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY22-04"
+        }
       ]
     },
     {
@@ -1123,6 +1227,12 @@
         {
           "scenarioId": "PAY22-02"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY22-02"
+        }
       ]
     },
     {
@@ -1165,6 +1275,12 @@
         {
           "scenarioId": "PAY09-33"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY23-01"
+        }
       ]
     },
     {
@@ -1178,6 +1294,24 @@
       "allureExamples": [
         {
           "scenarioId": "PAY09-36"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY23-04"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY09-07"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY09-09"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY09-35"
         }
       ]
     }

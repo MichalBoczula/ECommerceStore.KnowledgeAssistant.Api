@@ -50,21 +50,35 @@ def similarity(query: set[str], alias: set[str]) -> float:
     return 2 * len(common) / (len(query) + len(alias))
 
 
-def preferred_source(question: str, scoped: list[Document], hits: list[Document]) -> list[Document]:
+def preferred_match(
+    question: str, scoped: list[Document], hits: list[Document]
+) -> tuple[Document, str | None] | None:
     """Compete across all scoped targets, promote only an already retrieved document."""
     if len(hits) < 2 or "/" in question or not any(faq_aliases(d) for d in hits):
-        return []
+        return None
     query = features(question)
     scores = []
     for doc in scoped:
         aliases = faq_aliases(doc)
         if aliases:
-            score = max(similarity(query, features(alias)) for alias in aliases.values())
-            scores.append((score, doc))
+            ranked = sorted(
+                ((similarity(query, features(alias)), key) for key, alias in aliases.items()),
+                reverse=True,
+            )
+            score, key = ranked[0]
+            # Multiple FAQ questions often share a contract. Never borrow another
+            # question's alternatives if only the document is unambiguous.
+            unique = len(ranked) == 1 or score - ranked[1][0] >= 0.15
+            scores.append((score, doc, key if unique else None))
     scores.sort(key=lambda pair: pair[0], reverse=True)
     if not scores or scores[0][0] < 0.65:
-        return []
+        return None
     if len(scores) > 1 and scores[0][0] - scores[1][0] < 0.15:
-        return []
+        return None
     winner = scores[0][1]
-    return [winner] if winner in hits else []
+    return (winner, scores[0][2]) if winner in hits else None
+
+
+def preferred_source(question: str, scoped: list[Document], hits: list[Document]) -> list[Document]:
+    match = preferred_match(question, scoped, hits)
+    return [match[0]] if match else []

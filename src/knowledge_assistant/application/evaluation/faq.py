@@ -7,8 +7,8 @@ from pydantic import Field, model_validator
 
 from knowledge_assistant.domain.common.model import Model
 from knowledge_assistant.domain.errors import EvidenceVerificationError
-from knowledge_assistant.domain.faq import faq_aliases, question_key
-from knowledge_assistant.domain.models import Corpus
+from knowledge_assistant.domain.faq import alternative_sources, faq_aliases, question_key
+from knowledge_assistant.domain.models import Corpus, Document
 
 from ..contracts import Query
 from ..errors import DependencyUnavailableError
@@ -32,8 +32,8 @@ class FaqEvaluation(Model):
         return self
 
 
-def _counts(results: list[dict]) -> dict:
-    ranks = [row["rank"] for row in results if row["rank"] is not None]
+def _counts(results: list[dict], field: str = "rank") -> dict:
+    ranks = [row[field] for row in results if row[field] is not None]
     return {
         "total": len(results),
         "first": ranks.count(1),
@@ -43,46 +43,63 @@ def _counts(results: list[dict]) -> dict:
     }
 
 
+def faq_sources(corpus: Corpus) -> dict[str, tuple[Document, ...]]:
+    """One canonical source followed by approved same-snapshot alternatives."""
+    by_id = {doc.id: doc for doc in corpus.documents}
+    if len(by_id) != len(corpus.documents):
+        raise ValueError("FAQ corpus contains duplicate document IDs")
+    sources = {}
+    for document in corpus.documents:
+        for identity in faq_aliases(document):
+            if identity in sources or document.source.snapshot_id != corpus.snapshot_id:
+                raise ValueError("FAQ corpus contains duplicate or out-of-snapshot references")
+            sources[identity] = (document, *alternative_sources(document, identity, by_id))
+    return sources
+
+
+def _summary(rows: list[dict]) -> dict:
+    return {**_counts(rows), "anyApproved": _counts(rows, "approvedRank")}
+
+
 def evaluate_faq(
     corpus: Corpus, retriever: KnowledgeRetriever, suite: FaqEvaluation, limit: int = 12
 ) -> dict:
-    sources = {}
+    sources = faq_sources(corpus)
     indexed_questions = defaultdict(set)
-    for document in corpus.documents:
-        for identity, question in faq_aliases(document).items():
-            if identity in sources or document.source.snapshot_id != corpus.snapshot_id:
-                raise ValueError("FAQ corpus contains duplicate or out-of-snapshot references")
-            sources[identity] = document
-            indexed_questions[document.source.service].add(question_key(question))
+    for identity, targets in sources.items():
+        doc = targets[0]
+        indexed_questions[doc.source.service].add(question_key(faq_aliases(doc)[identity]))
     prepared = []
     for case in suite.cases:
-        document = sources.get(case.faq_id)
-        if document is None:
+        targets = sources.get(case.faq_id)
+        if targets is None:
             raise ValueError(f"Missing indexed source for FAQ evaluation case {case.faq_id}")
-        service = document.source.service
+        service = targets[0].source.service
         if question_key(case.question) in indexed_questions[service]:
             raise ValueError(f"FAQ evaluation case {case.faq_id} reuses indexed wording")
         prepared.append(
             (
                 case,
-                document,
+                targets,
                 Query(question=case.question, service=service, snapshot_id=corpus.snapshot_id),
             )
         )
 
     results = []
-    for case, source, query in prepared:
-        rank, failure = None, None
+    for case, targets, query in prepared:
+        source = targets[0]
+        rank = approved_rank = approved_path = failure = None
         try:
             hits = retriever.search(query, limit)
-            rank = next(
-                (
-                    i
-                    for i, doc in enumerate(hits, 1)
-                    if doc.id == source.id and doc.source == source.source
-                ),
-                None,
-            )
+            for position, doc in enumerate(hits[:limit], 1):
+                if not any(doc.id == t.id and doc.source == t.source for t in targets):
+                    continue
+                if approved_rank is None:
+                    approved_rank = position
+                    approved_path = doc.source.path
+                if doc.id == source.id:
+                    rank = position
+                    break
         except DependencyUnavailableError:
             failure = "provider_unavailable"
         except EvidenceVerificationError:
@@ -93,6 +110,9 @@ def evaluate_faq(
                 "service": query.service,
                 "sourcePath": source.source.path,
                 "rank": rank,
+                "alternativePaths": [t.source.path for t in targets[1:]],
+                "approvedRank": approved_rank,
+                "approvedPath": approved_path,
                 "error": failure,
             }
         )
@@ -104,7 +124,7 @@ def evaluate_faq(
         "snapshotId": corpus.snapshot_id,
         "retrievalMode": retriever.mode,
         "candidateLimit": limit,
-        **_counts(results),
-        "byService": {name: _counts(rows) for name, rows in sorted(by_service.items())},
+        **_summary(results),
+        "byService": {name: _summary(rows) for name, rows in sorted(by_service.items())},
         "cases": results,
     }
