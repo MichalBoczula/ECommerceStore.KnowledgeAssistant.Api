@@ -86,7 +86,22 @@ def main() -> None:
     judge = commands.add_parser(
         "judge", parents=[shared], help="Grade semantic cases with Azure OpenAI"
     )
-    judge.add_argument("--judge-deployment", required=True)
+    judge.add_argument("--judge-deployment", default="")
+    judge.add_argument(
+        "--extended-packets",
+        action="store_true",
+        help="Share duplicates and allow up to 384000 bytes per judge input",
+    )
+    judge.add_argument(
+        "--conversations",
+        action="store_true",
+        help="Evaluate a dialogue suite, counting every turn against --max-cases",
+    )
+    judge.add_argument(
+        "--offline",
+        action="store_true",
+        help="Check local conversation evidence without semantic grading",
+    )
     judge.add_argument("--max-cases", type=int, default=5)
     judge.add_argument(
         "--generation-mode", choices=["evidence", "azure", "foundry"], default="evidence"
@@ -113,7 +128,10 @@ def main() -> None:
                 2, "Check judge settings, verified corpus, suite, case IDs and --max-cases.\n"
             )
         print(json.dumps(report["summary"], indent=2))
-        if report["summary"]["outcomes"].get("pass", 0) != report["summary"]["total"]:
+        if args.conversations:
+            if report["summary"]["successfulConversations"] != report["summary"]["conversations"]:
+                parser.exit(1)
+        elif report["summary"]["outcomes"].get("pass", 0) != report["summary"]["total"]:
             parser.exit(1)
         return
     if args.command == "benchmark":

@@ -372,3 +372,49 @@ def test_legacy_demo_resolves_tags_but_does_not_infer_execution_by_title():
         assert all(
             s["type"] == "scenario" and s["executionStatus"] is None for s in tests["sections"]
         )
+
+
+def test_multi_tests_recover_only_linked_scoped_scenarios_matching_constraint(demo):
+    corpus = payments(demo)
+    for name, service, op, content in [
+        ("ok", "payments", "payOrder", "amount = 0"),
+        ("wrong-value", "payments", "payOrder", "amount = 10"),
+        ("other", "products", "payOrder", "amount = 0"),
+        ("unrelated", "payments", "refund", "amount = 0"),
+    ]:
+        d = corpus.documents[0].model_copy(deep=True)
+        d.source.id = d.id = name
+        d.source.service = service
+        d.kind = "scenario"
+        d.operation_id = None
+        d.content = content
+        d.title = name
+        d.payload = {"operationIds": [op]}
+        corpus.documents.append(d)
+
+    class ContractsOnly:
+        mode = "local_keyword"
+
+        def search(self, query, limit):
+            return [
+                d
+                for d in corpus.documents
+                if d.kind == "api_contract" and d.source.service == query.service
+            ]
+
+    service = KnowledgeService(corpus, ContractsOnly(), EvidencePlanner())
+    answer = service.query(
+        Query(
+            question="Show related tests",
+            service="all",
+            snapshot_id=corpus.snapshot_id,
+            conversation={
+                "service": "all",
+                "snapshotId": corpus.snapshot_id,
+                "topic": "Compare Payments and Products",
+                "operationSourceIds": ["payOrder", "createOrderCheckout"],
+                "lastQuestion": "What if amount is 0?",
+            },
+        )
+    )
+    assert [s.id for s in answer.sources] == ["ok"]
