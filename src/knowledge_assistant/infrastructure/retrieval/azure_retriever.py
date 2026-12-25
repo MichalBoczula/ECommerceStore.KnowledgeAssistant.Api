@@ -17,6 +17,7 @@ from knowledge_assistant.application.ports import Search
 from knowledge_assistant.application.services.profiling import measure
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus, Document
+from knowledge_assistant.domain.semantic.rewrite import lexical_query
 
 from ..clients.embeddings import EmbeddingClient, InvalidEmbeddingError, validate_vector
 from ..configuration.settings import Settings
@@ -135,7 +136,7 @@ class AzureRetriever:
         )
         with measure("hybrid_search", query.service) as metric:
             results = self.client.search(
-                search_text=query.question,
+                search_text=lexical_query(query.question, query.service),
                 filter=filtered,
                 top=min(limit * 4, 100),
                 select=[

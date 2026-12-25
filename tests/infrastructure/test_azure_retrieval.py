@@ -465,3 +465,20 @@ def test_failed_shared_embedding_can_be_recomputed(demo, cloud, tmp_path, monkey
         search(QUERY, 12)
     monkeypatch.setattr(cloud.embeddings, "embed", original)
     assert search(QUERY, 12)
+
+
+def test_rewrite_only_changes_lexical_input_and_preserves_shared_embedding(demo, cloud, tmp_path):
+    retriever, _ = prepared(demo, cloud, tmp_path)
+    cloud.search.queries.clear()
+    cloud.embeddings.inputs.clear()
+    search = retriever.query_search()
+    question = "Czy wymagany jest procesor graficzny w Products i NIP w Users?"
+    query = QUERY.model_copy(update={"question": question})
+    search(query, 12)
+    search(query.model_copy(update={"service": "users"}), 12)
+    assert cloud.embeddings.inputs == [question]
+    assert [r["search_text"] for r in cloud.search.queries] == [
+        question + " GPU",
+        question + " tax ID",
+    ]
+    assert query.question == question
