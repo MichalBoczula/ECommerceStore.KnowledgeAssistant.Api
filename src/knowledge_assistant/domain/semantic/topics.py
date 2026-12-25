@@ -123,3 +123,43 @@ def prioritize(
         return 0 if doc.kind == "validation" and validation else 1
 
     return sorted(docs, key=priority)
+
+
+def checkout_topic(question: str) -> str | None:
+    """Distinguish facets of a single checkout, leaving ambiguous questions alone."""
+    if "/" in question or len(question) > 800:
+        return None
+    terms = set(words(question))
+    if terms & {
+        "compare",
+        "versus",
+        "vs",
+        "porównaj",
+        "różnica",
+        "webhook",
+        "refund",
+        "refunds",
+        "retry",
+        "replay",
+    }:
+        return None
+    topics = business_topics(question, "payments")
+    if topics & {
+        "event",
+        "redirect",
+        "completion",
+        "payment_state",
+        "direct_pay",
+        "fulfillment",
+        "invoice_recovery",
+        "response_field",
+    }:
+        return None
+    hosted = "hosted" in topics or "checkout" in terms
+    if "order_state" in topics:
+        return "state" if hosted and not topics & {"money", "tax"} else None
+    if "money" not in topics:
+        return None
+    if "tax" in topics:
+        return "tax" if hosted or terms & {"order", "orders", "zamówienia", "stripe"} else None
+    return "money" if hosted else None

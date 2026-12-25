@@ -17,6 +17,7 @@ from knowledge_assistant.application.services.evidence_projection import (
 )
 from knowledge_assistant.domain.errors import ModelSelectionError
 from knowledge_assistant.domain.faq import matches_faq, question_key
+from knowledge_assistant.domain.faq_support import checkout_faq
 from knowledge_assistant.domain.models import Document
 
 
@@ -109,7 +110,16 @@ def build_context(
         elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
             priority["flow"] = 0
     key = question_key(question)
-    ordered = sorted(documents, key=lambda d: (not matches_faq(d, key), priority.get(d.kind, 2)))
+    # Preserve the reviewed checkout group ahead of incidental hits under byte pressure.
+    reserved = set()
+    for doc in documents:
+        if faq_id := checkout_faq(question, doc):
+            reserved.add(doc.id)
+            reserved.update(doc.payload["faqSupportingIds"][faq_id])
+    ordered = sorted(
+        documents,
+        key=lambda d: (not matches_faq(d, key), d.id not in reserved, priority.get(d.kind, 2)),
+    )
     # The envelope includes the empty brackets. Only later entries need a comma.
     used = len(encoded(body))
     for doc in ordered:

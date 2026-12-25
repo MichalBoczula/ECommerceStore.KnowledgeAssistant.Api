@@ -28,6 +28,7 @@ class FaqEntry(Model):
     question: str = Field(min_length=3, max_length=4000)
     target: FaqTarget
     alternatives: list[FaqTarget] = Field(default_factory=list, max_length=4)
+    supporting: list[FaqTarget] = Field(default_factory=list, max_length=5)
     allure_examples: list[AllureExample] = Field(default_factory=list)
 
 
@@ -41,7 +42,7 @@ class FaqCatalog(Model):
         if len({entry.id for entry in self.entries}) != len(self.entries):
             raise ValueError("FAQ IDs must be unique")
         for entry in self.entries:
-            targets = [entry.target, *entry.alternatives]
+            targets = [entry.target, *entry.alternatives, *entry.supporting]
             if len({(t.kind, t.reference) for t in targets}) != len(targets):
                 raise ValueError(f"FAQ {entry.id} has duplicate targets")
         keys = {(entry.service, question_key(entry.question)) for entry in self.entries}
@@ -81,12 +82,13 @@ def attach_faq(corpus: Corpus, catalog: FaqCatalog) -> None:
     attached = defaultdict(dict)
     examples = defaultdict(dict)
     alternatives = defaultdict(dict)
+    supporting = defaultdict(dict)
     services = {document.source.service for document in by_id.values()}
     for entry in catalog.entries:
         if entry.service not in services:
             continue
         resolved = []
-        for target in [entry.target, *entry.alternatives]:
+        for target in [entry.target, *entry.alternatives, *entry.supporting]:
             candidates = by_target[entry.service, target.kind, target.reference]
             if len(candidates) != 1:
                 raise ValueError(
@@ -96,8 +98,11 @@ def attach_faq(corpus: Corpus, catalog: FaqCatalog) -> None:
         if len(set(resolved)) != len(resolved):
             raise ValueError(f"FAQ {entry.id} references the same document twice")
         target_id, *others = resolved
-        if others:
-            alternatives[target_id][entry.id] = others
+        split = len(entry.alternatives)
+        if entry.alternatives:
+            alternatives[target_id][entry.id] = others[:split]
+        if entry.supporting:
+            supporting[target_id][entry.id] = others[split:]
         attached[target_id][entry.id] = entry.question
         if entry.allure_examples:
             examples[target_id][entry.id] = [
@@ -106,8 +111,10 @@ def attach_faq(corpus: Corpus, catalog: FaqCatalog) -> None:
             ]
     # Validate the entire catalog before replacing any existing associations.
     for document in by_id.values():
-        for key in ("faqAliases", "faqAllureExamples", "faqAlternativeIds"):
+        for key in ("faqAliases", "faqAllureExamples", "faqAlternativeIds", "faqSupportingIds"):
             document.payload.pop(key, None)
+        if document.id in supporting:
+            document.payload["faqSupportingIds"] = dict(sorted(supporting[document.id].items()))
         if document.id in alternatives:
             document.payload["faqAlternativeIds"] = dict(sorted(alternatives[document.id].items()))
         if document.id in attached:

@@ -9,6 +9,7 @@ from knowledge_assistant.domain.errors import (
     ModelSelectionError,
 )
 from knowledge_assistant.domain.faq import faq_aliases, question_key
+from knowledge_assistant.domain.faq_support import checkout_evidence
 from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
@@ -132,7 +133,8 @@ class KnowledgeService:
             if relevant or preferred:
                 ranked = prioritize(docs, relevant, "validation" in mapping.sections)
                 if preferred and ranked:
-                    ranked = [preferred, *(d for d in ranked if d.id != preferred.id)]
+                    bundle = checkout_evidence(body.question, preferred, self._pinned)
+                    ranked = list({d.id: d for d in [preferred, *bundle, *ranked]}.values())
                 return ranked[: self._limit(query)]
             if hints:
                 pinned = [d for d in hints if d.source.service == query.service]

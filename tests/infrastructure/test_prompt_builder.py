@@ -18,7 +18,10 @@ from knowledge_assistant.infrastructure.planning.prompt_builder import (
 @pytest.mark.parametrize("foundry", [True, False])
 def test_each_template_fits_budget_even_with_all_topics(profile, foundry):
     mapping = AnswerMapping(profile, tuple(ANSWER_SECTIONS), True)
-    instructions = build_prompt(mapping, {"api_contract", "validation"}, foundry=foundry)
+    instructions = build_prompt(
+        mapping, {"api_contract", "validation"}, foundry=foundry, checkout=True
+    )
+    assert "VAT" in instructions
     assert len(instructions.encode()) <= MAX_INSTRUCTION_BYTES
     assert f"{profile.value} ({VERSION})" in instructions
     assert ("D labels" in instructions) == foundry

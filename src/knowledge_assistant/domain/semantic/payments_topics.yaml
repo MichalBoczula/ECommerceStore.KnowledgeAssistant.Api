@@ -5,10 +5,10 @@ tax:
   en: [VAT, value added tax, tax calculation]
   pl: [VAT, podatek, podatku, brutto]
 money:
-  en: [amount, charge, total, currency, minor units, order money]
+  en: [amount, charge, total, totals, currency, minor units, order money]
   pl: [kwota, kwoty, kwotę, obciążenia, waluta, waluty, grosze]
 order_state:
-  en: [order status, order state, state of the order, order be in, order eligibility]
+  en: [order status, order state, order what state, state of the order, order be in, order eligibility]
   pl: [stan zamówienia, status zamówienia, stanie zamówienia]
 payment_state:
   en: [payment status, payment state, payment successful, payment success, money has not cleared, uncleared]

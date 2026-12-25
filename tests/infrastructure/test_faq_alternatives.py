@@ -126,3 +126,32 @@ def test_price_and_recovery_mappings():
         "PAY09-09",
         "PAY09-35",
     }
+
+
+@pytest.mark.parametrize(
+    ("order", "complete"), [("p", False), ("ss", False), ("ps", True), ("sa", True)]
+)
+def test_complementary_sources_are_required_but_not_substitutes(demo, order, complete):
+    corpus = demo.corpus
+    data = catalog(POLICY).model_dump()
+    data["entries"][0]["supporting"] = [FLOW]
+    attach_faq(corpus, FaqCatalog.model_validate(data))
+    primary, alt = faq_sources(corpus)["PROD-FAQ-01"]
+    flow = next(d for d in corpus.documents if d.kind == "flow")
+    docs = dict(p=primary, s=flow, a=alt)
+    retriever = SimpleNamespace(mode="local", search=lambda q, limit: [docs[k] for k in order])
+    suite = FaqEvaluation.model_validate(
+        dict(
+            schemaVersion=1,
+            language="en",
+            cases=[dict(faqId="PROD-FAQ-01", question="Does stock change?")],
+        )
+    )
+    result = evaluate_faq(corpus, retriever, suite)
+    assert result["bundles"] == {"total": 1, "complete": int(complete)}
+    assert result["anyApproved"]["retrieved"] == int(order != "ss")
+    assert result["cases"][0]["missingSupportingPaths"] == (
+        [] if "s" in order else [flow.source.path]
+    )
+    attach_faq(corpus, catalog())
+    assert "faqSupportingIds" not in primary.payload
