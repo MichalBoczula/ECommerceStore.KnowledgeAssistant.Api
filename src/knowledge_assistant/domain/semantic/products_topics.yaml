@@ -1,0 +1,36 @@
+revision:
+  en: [revision, revisions, version history, change history, history entries, earlier versions, history records]
+  pl: [wersje, wersji, wersjach, rewizje, historia zmian, historii zmian, wpisy historii, wersjami]
+ranking:
+  en: [top phones, top mobile phones, top handsets, top three, top 3, best phones]
+  pl: [ranking telefonów, rankingu telefonów, najlepsze telefony, najlepszych telefonów]
+price:
+  en: [price, prices, cost, costs, free phone, free handset, zero price]
+  pl: [cena, ceny, cenę, cenie, złotych, zł, darmowy telefon, za darmo]
+price_filter:
+  en: [bounds, bound, price range, filter, filtering, minimum price, maximum price, price limits, price thresholds]
+  pl: [filtr, filtruj, filtrowanie, filtrowania, zakres cen, progi cenowe, próg, ograniczenia ceny]
+creation:
+  en: [creation, create, new phone, new handset, put, insert, add]
+  pl: [nowy telefon, dodać, utworzyć]
+catalog_list:
+  en: [catalog listing, catalogue listing, catalog list, catalogue list, page size, list limit, catalog default, default sort, catalog items, regular listing]
+  pl: [zwykły katalog, lista telefonów, rozmiar strony, limit wyników, liczba telefonów, liczbę telefonów]
+batch:
+  en: [batch, bulk, multiple phones, multiple handsets, by ids, list of ids]
+  pl: [zbiorcze, zbiorczo, wiele telefonów, kilka telefonów, lista identyfikatorów]
+inactive:
+  en: [inactive, deactivated, disabled, soft deleted]
+  pl: [nieaktywny, nieaktywnego, wyłączony, wyłączonego, dezaktywowany]
+individual:
+  en: [by id, single device, single phone, single handset]
+  pl: [po id, po identyfikatorze, pojedynczy telefon]
+removal:
+  en: [deletion, soft delete, deleted again, deleting, remove, delete]
+  pl: [usunięcie, usunięcia, usuwanie, usunięciu, usuwam, usunąć]
+edit:
+  en: [update, identical payload, updating, modify, edit]
+  pl: [aktualizacja, aktualizacji, aktualizować, edycja, zmienić]
+save:
+  en: [save, saving, saved, store a phone]
+  pl: [zapis, zapisać, zapisanie, zapisie, zapisuję]

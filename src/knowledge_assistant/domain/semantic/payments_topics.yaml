@@ -1,0 +1,36 @@
+hosted:
+  en: [hosted checkout, checkout session, stripe session, stripe checkout, session reservation, session request, reserve a session]
+  pl: [sesja stripe, sesji stripe, sesję stripe, żądanie sesji, rezerwacja sesji, rezerwację sesji, checkoutu]
+tax:
+  en: [VAT, value added tax, tax calculation]
+  pl: [VAT, podatek, podatku, brutto]
+money:
+  en: [amount, charge, total, currency, minor units, order money]
+  pl: [kwota, kwoty, kwotę, obciążenia, waluta, waluty, grosze]
+order_state:
+  en: [order status, order state, state of the order, order be in, order eligibility]
+  pl: [stan zamówienia, status zamówienia, stanie zamówienia]
+payment_state:
+  en: [payment status, payment state, payment successful, payment success, money has not cleared, uncleared]
+  pl: [stan płatności, status płatności, sukces płatności, rozliczeniem]
+redirect:
+  en: [redirect, redirecting, redirect url, return url, return from stripe, back from stripe, send the customer to stripe]
+  pl: [przekierowanie, przekierowuje, przekierować, powrót ze stripe, powrocie ze stripe, adres powrotu]
+response_field:
+  en: [response field, field, property, response body, frontend]
+  pl: [pole, pola, właściwość, odpowiedzi, frontend]
+event:
+  en: [webhook, webhooks, stripe event, checkout event, notification, event signature, event’s signature, async payment succeeded]
+  pl: [webhook, webhooka, zdarzenie stripe, zdarzenia stripe, powiadomienia, powiadomienie, podpis zdarzenia]
+completion:
+  en: [checkout completed, completed checkout, checkout completion, expires, expired, expire, expiry, expiration, delayed payment, asynchronous payment]
+  pl: [ukończony checkout, zakończenie checkoutu, wygaśnięciu sesji, wygaśnięcie sesji, opóźnionej płatności]
+fulfillment:
+  en: [fulfillment, fulfilment, invoice creation, paid update]
+  pl: [realizacja, realizację, realizacji, wystawienie faktury]
+direct_pay:
+  en: [pay order, baseline pay, direct payment, pay endpoint, direct pay]
+  pl: [zwykłe pay, bezpośrednia płatność, płatność bezpośrednia]
+invoice_recovery:
+  en: [invoice failed, invoice failure, invoice fail, retry invoice, invoice creation failed, invoice retry]
+  pl: [błędzie faktury, błąd faktury, awaria faktury, ponowienie faktury, ponowić fakturę]

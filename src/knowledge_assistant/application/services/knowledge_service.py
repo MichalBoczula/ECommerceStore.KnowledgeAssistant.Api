@@ -12,6 +12,7 @@ from knowledge_assistant.domain.faq import faq_aliases, question_key
 from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
+from knowledge_assistant.domain.semantic.topics import price_writes, prioritize, topic_key
 
 from ..contracts import Answer, Catalog, Query, Snapshot
 from ..errors import DependencyUnavailableError, SnapshotNotActiveError
@@ -128,6 +129,11 @@ class KnowledgeService:
                     and targets.intersection(doc.payload.get("operationIds") or [])
                 ]
                 return follow.select(linked)[: self._limit(query)]
+            if relevant or preferred:
+                ranked = prioritize(docs, relevant, "validation" in mapping.sections)
+                if preferred and ranked:
+                    ranked = [preferred, *(d for d in ranked if d.id != preferred.id)]
+                return ranked[: self._limit(query)]
             if hints:
                 pinned = [d for d in hints if d.source.service == query.service]
                 linked = []
@@ -186,8 +192,20 @@ class KnowledgeService:
             routing = build_query_plan(body, self.corpus, self.operations, follow)
             mapping = map_answer(body.question, routing)
         hints = ()
+        preferred = None
+        relevant = frozenset()
+        if not follow and routing.route == "scoped" and not routing.candidates:
+            key = topic_key(body.question, body.service)
+            if key:
+                preferred = self.operations.hint(key, body.question)
+                if preferred and preferred.operation_id:
+                    relevant = frozenset({preferred.operation_id})
+            else:
+                relevant = price_writes(body.question, body.service, self.operations)
         if (
-            not follow
+            not preferred
+            and not relevant
+            and not follow
             and isinstance(self.planner, Interpreter)
             and self.planner.interpreter_enabled
         ):

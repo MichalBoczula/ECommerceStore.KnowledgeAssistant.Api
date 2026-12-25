@@ -74,21 +74,41 @@ class OperationMap:
         self.snapshot_id = corpus.snapshot_id
         buckets = defaultdict(list)
         missing = []
+        self._names = set()
+        supplemental = defaultdict(list)
         for doc in corpus.documents:
             if doc.kind != "api_contract" or doc.source.snapshot_id != self.snapshot_id:
                 continue
+            if doc.operation_id:
+                self._names.add(doc.operation_id.casefold())
+            # Retrieval-only roles. Do not create new exact-command shortcuts.
+            if doc.source.service == "products" and doc.payload["method"].upper() == "POST":
+                identity = _split(doc.operation_id or "")
+                if identity.endswith("by ids") and "mobile phones" in identity:
+                    supplemental["batch", Concept("entity", "mobile_phone", "products")].append(doc)
+            if doc.source.service == "payments" and doc.payload["method"].upper() == "POST":
+                name = _split(doc.operation_id or "")
+                if "webhook" in name.split() and name.startswith("receive "):
+                    supplemental["receive", Concept("entity", "webhook", "payments")].append(doc)
             key = _key(doc)
             if key:
                 buckets[key].append(doc)
             else:
                 missing.append(doc)
         self._index = {k: tuple(sorted(v, key=lambda d: d.id)) for k, v in buckets.items()}
+        self._supplemental = supplemental
         self._missing = sorted(missing, key=lambda d: d.id)
 
     def candidates(self, key: Key, service: str) -> tuple[Document, ...]:
         if service not in ("all", key[1].service):
             return ()
         return self._index.get(key, ())
+
+    def hint(self, key: Key, question: str) -> Document | None:
+        if self._names.intersection(words(question)):
+            return None
+        matches = self._index.get(key) or self._supplemental.get(key, ())
+        return matches[0] if len(matches) == 1 else None
 
     def matching_entities(self, entities: frozenset[tuple[str, str]]) -> dict[str, str]:
         return {

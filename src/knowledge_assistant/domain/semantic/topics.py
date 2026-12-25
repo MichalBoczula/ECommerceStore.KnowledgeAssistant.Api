@@ -1,0 +1,125 @@
+"""Scoped business language for retrieval. Only a pinned contract can be a hint."""
+
+from ..models import Document
+from . import Concept, dictionary, words
+from .operations import Key, OperationMap
+
+
+def _products(topics: set[str]) -> set[tuple[str, str]]:
+    targets = set()
+    if "revision" in topics:
+        targets.add(("read", "mobile_phone_history"))
+    if "ranking" in topics:
+        targets.add(("list", "top_phones"))
+    if "catalog_list" in topics:
+        targets.add(("list", "mobile_phone"))
+    if "price_filter" in topics:
+        targets.add(("search", "mobile_phone"))
+    if "edit" in topics and not topics & {"revision", "ranking"}:
+        targets.add(("update", "mobile_phone"))
+    if "removal" in topics:
+        targets.add(("delete", "mobile_phone"))
+    if "batch" in topics:
+        targets.add(("batch", "mobile_phone"))
+    elif "individual" in topics and "inactive" in topics and "removal" not in topics:
+        targets.add(("read", "mobile_phone"))
+    if {"price", "creation"} <= topics:
+        targets.add(("create", "mobile_phone"))
+    return targets
+
+
+def _payments(topics: set[str], terms: set[str]) -> set[tuple[str, str]]:
+    targets = set()
+    if "invoice_recovery" in topics or ("fulfillment" in topics and "event" not in topics):
+        # Recovery may run in a worker. Do not equate it with the triggering webhook.
+        return targets
+    if "direct_pay" in topics:
+        targets.add(("pay", "payment"))
+    if "event" in topics or (
+        "completion" in topics
+        and terms & {"session", "stripe", "checkout", "checkoutu", "płatności", "payment"}
+    ):
+        targets.add(("receive", "webhook"))
+    if "redirect" in topics:
+        if "response_field" in topics:
+            targets.add(("create", "checkout_session"))
+        elif "payment_state" in topics:
+            targets.add(("receive", "webhook"))
+    if ("hosted" in topics or ("checkout" in terms and "order_state" in topics)) and not topics & {
+        "event",
+        "completion",
+        "redirect",
+    }:
+        targets.add(("create", "checkout_session"))
+    if {"tax", "money"} <= topics and not topics & {"direct_pay", "event", "payment_state"}:
+        if terms & {"order", "orders", "zamówienia", "checkout", "stripe"}:
+            targets.add(("create", "checkout_session"))
+    return targets
+
+
+def business_topics(question: str, service: str) -> set[str]:
+    return {
+        concept.name
+        for group in dictionary.scan("topic", question)
+        for concept in group
+        if concept.service == service
+    }
+
+
+def topic_key(question: str, service: str) -> Key | None:
+    if service not in {"products", "payments"} or "/" in question or len(question) > 800:
+        return None
+    terms = set(words(question))
+    if terms & {"compare", "versus", "vs", "porównaj", "różnica", "endpoints", "endpointy"}:
+        return None
+    topics = business_topics(question, service)
+    if service == "products" and topics & {"edit", "removal", "batch"}:
+        # A generic verb (e.g. "delete account") cannot identify a handset.
+        phone = any(
+            c.service == service for group in dictionary.scan("entity", question) for c in group
+        )
+        if not phone and not (
+            topics & {"inactive", "price"}
+            or terms & {"catalog", "catalogue", "telefonu", "ids", "phones"}
+        ):
+            return None
+    targets = _products(topics) if service == "products" else _payments(topics, terms)
+    if len(targets) != 1:
+        return None
+    action, entity = targets.pop()
+    return action, Concept("entity", entity, service)
+
+
+def price_writes(question: str, service: str, operations: OperationMap) -> frozenset[str]:
+    """'Save' may mean create or update. Prefer either over listing quantity rules."""
+    if service != "products" or "/" in question or len(question) > 800:
+        return frozenset()
+    topics = business_topics(question, service)
+    if not {"save", "price"} <= topics or topics & {
+        "price_filter",
+        "catalog_list",
+        "ranking",
+        "revision",
+    }:
+        return frozenset()
+    resource = Concept("entity", "mobile_phone", service)
+    return frozenset(
+        doc.operation_id
+        for action in ("create", "update")
+        if (doc := operations.hint((action, resource), question)) and doc.operation_id
+    )
+
+
+def prioritize(
+    docs: list[Document], operations: frozenset[str], validation: bool
+) -> list[Document]:
+    """Retain the retriever's ordering among equally relevant pieces of evidence."""
+
+    def priority(doc: Document) -> int:
+        if doc.operation_id not in operations and not operations.intersection(
+            doc.payload.get("operationIds") or []
+        ):
+            return 2
+        return 0 if doc.kind == "validation" and validation else 1
+
+    return sorted(docs, key=priority)

@@ -18,7 +18,7 @@ class _Aliases(BaseModel):
     pl: list[str] = Field(min_length=1)
 
 
-Kind = Literal["action", "intent", "entity"]
+Kind = Literal["action", "intent", "entity", "topic"]
 
 
 @dataclass(frozen=True)
@@ -36,12 +36,27 @@ class SemanticDictionary:
     def __init__(self):
         index = defaultdict(set)
         schema = TypeAdapter(dict[str, _Aliases])
-        for file in ("actions", "intents", "products", "users", "payments", "invoices"):
+        for file in (
+            "actions",
+            "intents",
+            "products",
+            "users",
+            "payments",
+            "invoices",
+            "products_topics",
+            "payments_topics",
+        ):
             kind: Kind = {"actions": "action", "intents": "intent"}.get(file, "entity")
+            if file.endswith("_topics"):
+                kind = "topic"
             content = files(__package__).joinpath(file + ".yaml").read_text(encoding="utf-8")
             aliases = schema.validate_python(yaml.safe_load(content))
             for name, group in aliases.items():
-                concept = Concept(kind, name, file if kind == "entity" else None)
+                concept = Concept(
+                    kind,
+                    name,
+                    file.removesuffix("_topics") if kind in {"entity", "topic"} else None,
+                )
                 for alias in (*group.en, *group.pl):
                     key = words(alias)
                     if not key:
