@@ -304,3 +304,31 @@ def test_checkout_conflicting_flow_cites_both_without_asserting_reverse(reverse)
             *body["dependencyEdges"][0]["sourceIds"],
         }
         assert "unresolved" in conflicts[0]["content"]
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        (
+            "Które usługi wywołuje bezpośrednio Orders przy zakupie telefonu? "
+            "Sprawdź Products, Users i Payments bez zgadywania.",
+            (ORD, CAT),
+        ),
+        ("Ktore serwisy wywoluje Orders?", (ORD, CAT)),
+        ("Które usługi wywołują Orders?", (PAY, ORD)),
+        ("Ktore serwisy wywoluja Orders?", (PAY, ORD)),
+        ("Kto wywołuje Orders?", (PAY, ORD)),
+        ("Which services use Orders directly?", (PAY, ORD)),
+        ("Which services does Orders use directly?", (ORD, CAT)),
+        ("Does Orders use Products?", (ORD, CAT)),
+        ("Czy Orders korzysta z Products?", (ORD, CAT)),
+        ("What calls Orders?", (PAY, ORD)),
+        ("What calls does Orders make?", (ORD, CAT)),
+        ("Who uses Orders?", (PAY, ORD)),
+        ("Orders calls Products. Show the price fields and direct call evidence.", (ORD, CAT)),
+    ],
+)
+def test_dependency_direction(ask, question, expected):
+    answer = ask(question)
+    assert answer["retrievalMode"] == "dependency_graph"
+    assert [(e["caller"], e["provider"]) for e in answer["dependencyEdges"]] == [expected]

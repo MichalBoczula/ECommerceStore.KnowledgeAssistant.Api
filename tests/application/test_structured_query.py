@@ -66,3 +66,29 @@ def test_exact_route_wins_over_semantic_actions(demo):
     plan = build(demo.corpus, "GET /mobile-phones, response")
     assert plan.route == "exact"
     assert not plan.candidate_source_ids
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "When Products changes the price after a cart is saved, "
+        "what amount do Orders and Payments use?",
+        "Cart saved Products price change Orders Payments use what amount?",
+        "What do Orders and Payments use to calculate the amount?",
+        "Do Products and Users use a single SQL transaction?",
+        "Czy Orders korzysta z ceny zapisanej w Products?",
+        "Jak sprawdzić w Payments i Invoices, czy zamówienie ma PDF? Podaj metody i ścieżki.",
+        "From browsing Products phones to an Orders cart, what calls and fields do I need?",
+        "Payments Invoices two calls same order same time what happen?",
+    ],
+)
+def test_business_and_api_questions_keep_cross_service_evidence(demo, question):
+    plan = build(demo.corpus, question)
+    assert plan.route in {"investigate", "cross_service"}
+    assert len(plan.required) >= 2
+
+
+def test_polish_save_keeps_both_writes(demo):
+    plan = build(demo.corpus, "Czy mogę zapisać telefon za zero złotych?", "products")
+    assert plan.actions == {"create", "update"}
+    assert not plan.candidates

@@ -1,9 +1,9 @@
 create:
   en: [create, add, register, insert, save]
-  pl: [dodaj, dodać, utwórz, utworzyć, stwórz, stworzyć, zarejestruj, zarejestrować, zapisz]
+  pl: [dodaj, dodać, utwórz, utworzyć, stwórz, stworzyć, zarejestruj, zarejestrować, zapisz, zapisać]
 update:
   en: [update, updating, modify, edit, change, replace, save]
-  pl: [aktualizacja, zmień, zmienić, modyfikuj, edytuj, zaktualizuj, zaktualizować, zapisz]
+  pl: [aktualizacja, zmień, zmienić, modyfikuj, edytuj, zaktualizuj, zaktualizować, zapisz, zapisać]
 read:
   en: [get, retrieve, fetch, read, look up, find]
   pl: [pobierz, pobrać, odczytaj, odczytać, znajdź, wyświetl]
