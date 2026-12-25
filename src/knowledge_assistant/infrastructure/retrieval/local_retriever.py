@@ -2,6 +2,7 @@ from knowledge_assistant.application.contracts import Query
 from knowledge_assistant.application.services.evidence_catalog import intent
 from knowledge_assistant.domain.faq import faq_aliases
 from knowledge_assistant.domain.models import Corpus, Document
+from knowledge_assistant.domain.semantic.rewrite import lexical_query
 from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 
 from .context import expand_context
@@ -17,7 +18,7 @@ class LocalRetriever:
         return expand_context(self.raw_hits(query, limit), self.corpus, query, limit)
 
     def raw_hits(self, query: Query, limit: int) -> list[Document]:
-        terms = tokens(query.question) - FORMAT_TERMS
+        terms = tokens(lexical_query(query.question, query.service)) - FORMAT_TERMS
         faq_terms = terms - {"i", "api", "call", "endpoint", "method", "response", "route"}
         requested = intent(query.question)
         scored = []
