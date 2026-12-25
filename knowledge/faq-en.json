@@ -1023,6 +1023,16 @@
           "scenarioId": "PAY21-01",
           "coverage": "related"
         }
+      ],
+      "supporting": [
+        {
+          "kind": "flow",
+          "reference": "payments.flow.checkout"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY21-01"
+        }
       ]
     },
     {
@@ -1039,6 +1049,20 @@
         },
         {
           "scenarioId": "PAY21-05"
+        }
+      ],
+      "supporting": [
+        {
+          "kind": "scenario",
+          "reference": "PAY10-54"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY21-05"
+        },
+        {
+          "kind": "validation",
+          "reference": "Validate checkout reservation eligibility"
         }
       ]
     },
@@ -1059,6 +1083,28 @@
         },
         {
           "scenarioId": "PAY10-56"
+        }
+      ],
+      "supporting": [
+        {
+          "kind": "validation",
+          "reference": "Validate positive minor units and normalized currency"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY10-51"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY10-54"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY10-55"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY10-50"
         }
       ]
     },

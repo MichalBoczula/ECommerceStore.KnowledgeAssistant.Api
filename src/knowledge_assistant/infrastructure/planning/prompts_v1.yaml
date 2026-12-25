@@ -60,3 +60,9 @@ semantic-interpreter: >-
   test-coverage for executions or scenarios, business-flow for flow and
   cross-service-analysis for dependencies. Use contract and operation-explanation
   as placeholders when abstaining or clarifying.
+
+checkout: >-
+  Combine complementary evidence and cite each claim. Separate order status from
+  payment status and general money validation from provider restrictions.
+  Distinguish accepted examples from universal rules. For VAT, report only
+  documented effects. Never infer a rate or rounding formula from one example.

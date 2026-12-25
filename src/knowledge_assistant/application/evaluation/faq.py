@@ -7,7 +7,12 @@ from pydantic import Field, model_validator
 
 from knowledge_assistant.domain.common.model import Model
 from knowledge_assistant.domain.errors import EvidenceVerificationError
-from knowledge_assistant.domain.faq import alternative_sources, faq_aliases, question_key
+from knowledge_assistant.domain.faq import (
+    alternative_sources,
+    faq_aliases,
+    question_key,
+    supporting_sources,
+)
 from knowledge_assistant.domain.models import Corpus, Document
 
 from ..contracts import Query
@@ -58,13 +63,19 @@ def faq_sources(corpus: Corpus) -> dict[str, tuple[Document, ...]]:
 
 
 def _summary(rows: list[dict]) -> dict:
-    return {**_counts(rows), "anyApproved": _counts(rows, "approvedRank")}
+    bundles = [r for r in rows if r["completeBundle"] is not None]
+    return {
+        **_counts(rows),
+        "anyApproved": _counts(rows, "approvedRank"),
+        "bundles": {"total": len(bundles), "complete": sum(r["completeBundle"] for r in bundles)},
+    }
 
 
 def evaluate_faq(
     corpus: Corpus, retriever: KnowledgeRetriever, suite: FaqEvaluation, limit: int = 12
 ) -> dict:
     sources = faq_sources(corpus)
+    by_id = {d.id: d for d in corpus.documents}
     indexed_questions = defaultdict(set)
     for identity, targets in sources.items():
         doc = targets[0]
@@ -88,18 +99,21 @@ def evaluate_faq(
     results = []
     for case, targets, query in prepared:
         source = targets[0]
+        supporting = supporting_sources(source, case.faq_id, by_id)
+        missing = {d.id: d for d in supporting}
         rank = approved_rank = approved_path = failure = None
         try:
             hits = retriever.search(query, limit)
             for position, doc in enumerate(hits[:limit], 1):
+                if doc.id in missing and doc.source == missing[doc.id].source:
+                    del missing[doc.id]
                 if not any(doc.id == t.id and doc.source == t.source for t in targets):
                     continue
                 if approved_rank is None:
                     approved_rank = position
                     approved_path = doc.source.path
-                if doc.id == source.id:
+                if doc.id == source.id and rank is None:
                     rank = position
-                    break
         except DependencyUnavailableError:
             failure = "provider_unavailable"
         except EvidenceVerificationError:
@@ -113,6 +127,11 @@ def evaluate_faq(
                 "alternativePaths": [t.source.path for t in targets[1:]],
                 "approvedRank": approved_rank,
                 "approvedPath": approved_path,
+                "supportingPaths": [d.source.path for d in supporting],
+                "missingSupportingPaths": [d.source.path for d in missing.values()],
+                "completeBundle": (approved_rank is not None and not missing)
+                if supporting
+                else None,
                 "error": failure,
             }
         )

@@ -132,6 +132,25 @@ def project(doc: Document, question: str = "") -> dict:
                 continue
             entry["rules"].append(row)
     elif doc.kind == "api_contract":
+        if doc.source.service == "payments" and doc.operation_id == "createOrderCheckout":
+            # The compact HTTP summary omits nested field descriptions.
+            field = doc.payload.get("operation", {})
+            for part in (
+                "responses",
+                "200",
+                "content",
+                "application/json",
+                "schema",
+                "properties",
+                "payment",
+                "properties",
+                "amount_minor",
+                "description",
+            ):
+                field = field.get(part) if isinstance(field, dict) else None
+            if isinstance(field, str) and field:
+                entry["payment.amount_minor"] = snippet(field, 512)
+                limited |= entry["payment.amount_minor"] != field
         entry.update(
             {
                 k: doc.payload.get(k)
@@ -168,8 +187,15 @@ def project(doc: Document, question: str = "") -> dict:
                 trimmed = True
         limited |= trimmed
     else:
-        entry["content"] = snippet(doc.content, 3500)
-        limited = limited or len(doc.content.encode()) > 3500
+        content = doc.content
+        if (
+            doc.source.service == "payments"
+            and doc.kind == "scenario"
+            and len(content.encode()) > 3500
+        ):
+            content = "\n".join(_compact_table(line) for line in content.split("\n"))
+        entry["content"] = snippet(content, 3500)
+        limited = limited or len(content.encode()) > 3500
         if doc.kind == "execution":
             entry["executionStatus"] = doc.payload.get("status")
             entry["evidenceRole"] = "observed_execution"
@@ -178,3 +204,18 @@ def project(doc: Document, question: str = "") -> dict:
             entry["evidenceRole"] = "expected_behavior"
     entry["contentLimited"] = limited
     return entry
+
+
+def _compact_table(line: str) -> str:
+    """Remove repeated Gherkin wrapper keys only for losslessly recognized rows."""
+    if not line.startswith('{"dataTable":') or len(line) > 32000:
+        return line
+    try:
+        table = json.loads(line)
+        rows = [[cell["value"] for cell in row["cells"]] for row in table["dataTable"]["rows"]]
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return line
+    original = {"dataTable": {"rows": [{"cells": [{"value": v} for v in row]} for row in rows]}}
+    if original != table:
+        return line
+    return encoded({"dataTable": rows}).decode()

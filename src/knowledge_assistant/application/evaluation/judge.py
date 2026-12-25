@@ -14,7 +14,13 @@ from ..contracts import Answer, Query
 from ..services.claim_verification import verify_edges
 from ..services.dependency_answers import dependency_sources
 
-_EXCLUDED = {"faqAliases", "faqAllureExamples", "faqAlternativeIds", "provenance"}
+_EXCLUDED = {
+    "faqAliases",
+    "faqAllureExamples",
+    "faqAlternativeIds",
+    "faqSupportingIds",
+    "provenance",
+}
 RUBRIC = "ka-32-v1"
 Grade = Literal["poor", "partial", "good"]
 METRICS = ("relevance", "groundedness", "completeness", "citations")

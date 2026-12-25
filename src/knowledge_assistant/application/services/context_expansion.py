@@ -15,6 +15,7 @@ from knowledge_assistant.domain.faq import (
     question_key,
 )
 from knowledge_assistant.domain.faq_relevance import preferred_match
+from knowledge_assistant.domain.faq_support import checkout_evidence
 from knowledge_assistant.domain.models import Corpus, Document
 
 
@@ -59,6 +60,23 @@ def expand_context(
             case = definitions.get(ids[0]) if len(ids) == 1 else None
             if case and run.id in case.payload.get("executionDocumentIds", []):
                 examples.append(case)
+    if query.service == "payments" and "/" not in query.question:
+        primaries = [
+            d
+            for d in scoped
+            if d.kind == "api_contract"
+            and d.operation_id == "createOrderCheckout"
+            and d.payload.get("faqSupportingIds")
+        ]
+        primary = primaries[0] if len(primaries) == 1 else None
+        if (
+            primary is not None
+            and (not contracts or contracts == [primary])
+            and (not exact or primary in matched_faq)
+        ):
+            bundle = checkout_evidence(query.question, primary, {d.id: d for d in scoped})
+            if bundle:
+                return list({d.id: d for d in [*bundle, *examples, *hits]}.values())[:limit]
     if contracts and not (
         exact and exact[0][0].payload.get("faqAlternativeIds", {}).get(exact[0][1])
     ):

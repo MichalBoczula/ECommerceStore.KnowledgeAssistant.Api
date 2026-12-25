@@ -14,7 +14,9 @@ _TEMPLATES = yaml.safe_load(
 )
 
 
-def build_prompt(mapping: AnswerMapping, kinds: set[str], *, foundry: bool) -> str:
+def build_prompt(
+    mapping: AnswerMapping, kinds: set[str], *, foundry: bool, checkout: bool = False
+) -> str:
     parts = [
         f"Answer profile {mapping.profile.value} ({VERSION}).",
         _TEMPLATES["common"],
@@ -30,6 +32,8 @@ def build_prompt(mapping: AnswerMapping, kinds: set[str], *, foundry: bool) -> s
             "Group related facts with the same citations in one concise explanation. "
             "Preserve requested details. Avoid repeating rendered artifacts or other scopes."
         )
+    if checkout:
+        parts.append(_TEMPLATES["checkout"])
     if "validation" in kinds:
         parts.append(_TEMPLATES["validation"])
     if "api_contract" in kinds:

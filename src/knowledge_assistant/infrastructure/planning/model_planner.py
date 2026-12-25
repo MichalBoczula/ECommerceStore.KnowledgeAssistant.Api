@@ -132,7 +132,11 @@ class ModelPlanner:
             )
         foundry = self.settings.generation_mode == "foundry"
         kinds = {row["kind"] for row in context.body["evidence"]}
-        instructions = build_prompt(mapping, kinds, foundry=foundry)
+        checkout = any(
+            row.get("operationId") == "createOrderCheckout" and row.get("service") == "payments"
+            for row in context.body["evidence"]
+        )
+        instructions = build_prompt(mapping, kinds, foundry=foundry, checkout=checkout)
         logger.info(
             "knowledge_prompt version=%s profile=%s cross_service=%s instruction_bytes=%d",
             VERSION,

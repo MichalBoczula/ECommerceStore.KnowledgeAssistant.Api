@@ -436,3 +436,27 @@ This checks section citations against pinned sources and verifies the saved
 still require every expected service. Missing answers count as misses.
 Replay measures changes to attribution on fixed answers. Use fresh questions
 and separate judge results to assess answer quality after a refresh.
+
+## KA-43 Complementary checkout evidence
+
+Use `supporting` for documents that answer separate parts of a question. Ingestion
+resolves up to five unique references per FAQ within its service and snapshot.
+They cannot overlap the primary or alternatives. Rebuild the corpus and refresh
+the index to populate these links. Old snapshots continue without them.
+
+For the Payments checkout contract the semantic matcher selects one reviewed
+group. Exact routes, ambiguous topics and payment events keep ordinary routing.
+The retrieval and model byte limits still apply.
+
+| Question | Complementary evidence |
+| --- | --- |
+| Charge and VAT | Checkout flow and server order example. The contract supplies the reported amount description. A tax rate or rounding formula needs explicit evidence. |
+| Eligibility | Accepted Created order and rejected Paid order scenarios, plus the separate payment reservation policy. |
+| Money | Domain money policy, rejected EUR and fractional minor units, inclusive PLN minimum and maximum scenarios. |
+
+In FAQ retrieval reports, `bundles.complete` requires one approved source and
+every supporting document inside the candidate limit. `missingSupportingPaths`
+identifies gaps. Cases without such links are excluded from `bundles.total`.
+The original rank, inclusive rank and offline citation replay remain independent.
+A complete retrieval set does not establish that the generated answer used
+every source correctly. Review citations and factual claims separately.
