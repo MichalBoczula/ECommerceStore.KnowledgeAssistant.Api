@@ -23,7 +23,7 @@ event:
   en: [webhook, webhooks, stripe event, checkout event, notification, event signature, event’s signature, async payment succeeded]
   pl: [webhook, webhooka, zdarzenie stripe, zdarzenia stripe, powiadomienia, powiadomienie, podpis zdarzenia]
 completion:
-  en: [checkout completed, completed checkout, checkout completion, expires, expired, expire, expiry, expiration, delayed payment, asynchronous payment]
+  en: [checkout completed, checkout complete, checkout session completed, completed checkout, checkout completion, expires, expired, expire, expiry, expiration, delayed payment, asynchronous payment]
   pl: [ukończony checkout, zakończenie checkoutu, wygaśnięciu sesji, wygaśnięcie sesji, opóźnionej płatności]
 fulfillment:
   en: [fulfillment, fulfilment, invoice creation, paid update]
@@ -34,3 +34,15 @@ direct_pay:
 invoice_recovery:
   en: [invoice failed, invoice failure, invoice fail, retry invoice, invoice creation failed, invoice retry]
   pl: [błędzie faktury, błąd faktury, awaria faktury, ponowienie faktury, ponowić fakturę]
+signature_problem:
+  en: [missing signature, missing stripe signature, invalid signature, invalid stripe signature, bad signature, signature fails, signature wrong, wrong signature, signature mismatch, signature verification fails, tampered payload]
+  pl: [brak podpisu, błędny podpis, niepoprawny podpis, niepoprawnym podpisie, nieprawidłowy podpis, bez podpisu, zły podpis]
+unsettled:
+  en: [unpaid, uncleared, money not clear, money has not cleared, before funds clear, funds pending, not paid, not yet paid]
+  pl: [przed rozliczeniem, nieopłacona, nieopłacony, bez zapłaty, bez płatności]
+delayed_success:
+  en: [async payment succeeded, successful asynchronous, delayed payment, delayed checkout payment, late payment, asynchronous payment]
+  pl: [opóźnionej płatności, opóźniona płatność, płatność asynchroniczna]
+browser_return:
+  en: [success page, return from stripe, back from stripe, browser redirect]
+  pl: [powrót ze stripe, powrocie ze stripe, strona sukcesu]

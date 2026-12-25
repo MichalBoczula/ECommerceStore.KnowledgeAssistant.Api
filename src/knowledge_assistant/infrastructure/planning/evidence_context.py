@@ -17,7 +17,7 @@ from knowledge_assistant.application.services.evidence_projection import (
 )
 from knowledge_assistant.domain.errors import ModelSelectionError
 from knowledge_assistant.domain.faq import matches_faq, question_key
-from knowledge_assistant.domain.faq_support import checkout_faq
+from knowledge_assistant.domain.faq_support import checkout_faq, webhook_evidence
 from knowledge_assistant.domain.models import Document
 
 
@@ -112,6 +112,10 @@ def build_context(
     key = question_key(question)
     # Preserve the reviewed checkout group ahead of incidental hits under byte pressure.
     reserved = set()
+    if any(
+        d.kind == "api_contract" and d.operation_id == "receiveStripeWebhook" for d in documents
+    ):
+        reserved.update(d.id for d in webhook_evidence(question, documents))
     for doc in documents:
         if faq_id := checkout_faq(question, doc):
             reserved.add(doc.id)

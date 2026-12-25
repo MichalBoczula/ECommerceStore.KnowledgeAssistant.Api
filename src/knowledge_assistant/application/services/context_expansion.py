@@ -15,7 +15,7 @@ from knowledge_assistant.domain.faq import (
     question_key,
 )
 from knowledge_assistant.domain.faq_relevance import preferred_match
-from knowledge_assistant.domain.faq_support import checkout_evidence
+from knowledge_assistant.domain.faq_support import checkout_evidence, webhook_evidence
 from knowledge_assistant.domain.models import Corpus, Document
 
 
@@ -61,6 +61,13 @@ def expand_context(
             if case and run.id in case.payload.get("executionDocumentIds", []):
                 examples.append(case)
     if query.service == "payments" and "/" not in query.question:
+        webhook = webhook_evidence(query.question, scoped)
+        if (
+            webhook
+            and (not contracts or all(d in webhook for d in contracts))
+            and (not exact or exact[0][0] == webhook[0])
+        ):
+            return list({d.id: d for d in [*webhook, *examples, *hits]}.values())[:limit]
         primaries = [
             d
             for d in scoped

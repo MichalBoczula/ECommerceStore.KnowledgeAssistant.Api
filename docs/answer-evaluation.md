@@ -460,3 +460,40 @@ identifies gaps. Cases without such links are excluded from `bundles.total`.
 The original rank, inclusive rank and offline citation replay remain independent.
 A complete retrieval set does not establish that the generated answer used
 every source correctly. Review citations and factual claims separately.
+
+## KA-45 paired Payments probe
+
+Use the same verified, FAQ-enriched corpus and matching ingestion report for both arms.
+Run from the repository root with the package installed. Choose a new report path per run.
+
+```powershell
+python scripts/compare-payment-models.py --corpus artifacts/corpus.json --ingestion-report artifacts/ingestion-report.json --report artifacts/payments-dry.json
+```
+
+This offline probe prepares English and Polish variants of PAY-FAQ-05, 06, 13, 14,
+15 and 18. Repeat `--case-id` to replace the default selection (up to 24 Payments
+questions). Review `approvedAvailable` before comparing generation. The script
+normalizes each question, runs local keyword retrieval once and shares the same
+projected evidence across both arms. The SHA-256 covers the serialized context.
+
+Only run the following for a billable comparison. Set `KA_OPENAI_ENDPOINT` and
+the required `KA_EMBEDDING_DEPLOYMENT` setting and use the standard Azure
+credentials. No embedding or judge calls are made. Supply two actual deployment
+names on the same endpoint via the shell variables below.
+
+```powershell
+python scripts/compare-payment-models.py --corpus artifacts/corpus.json --ingestion-report artifacts/ingestion-report.json --report artifacts/payments-live.json --live --baseline "$env:BASELINE_DEPLOYMENT" --candidate "$env:CANDIDATE_DEPLOYMENT"
+```
+
+The default pilot attempts 24 generations, alternating deployment order. Custom
+example requests can trigger additional calls. Provider errors stop the run and
+preserve partial results. Treat reports as private because they contain answers.
+Compare verified citations, rejected outputs, missing facts, unsupported claims
+and elapsed time per pair. Hide deployment names for human review. Keep the
+judge fixed across arms. Repeat any apparent gains through the actual Foundry
+agent and Azure hybrid retrieval before switching. Direct Azure generation
+bypasses saved agent instructions and does not change the deployed agent.
+
+The capture replay reports supporting-source coverage separately. Complete
+support without an approved citation still counts as a miss for `anyApproved`.
+Neither citation metric establishes factual correctness.
