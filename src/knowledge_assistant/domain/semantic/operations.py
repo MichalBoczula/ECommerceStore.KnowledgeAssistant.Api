@@ -69,6 +69,17 @@ def _key(doc: Document) -> Key | None:
     return None
 
 
+# Secondary roles separate contracts with identical action/entity keys.
+# Normalize placeholder names, but never match an extra segment (item vs collection).
+_ROUTE_ROLES = {
+    ("users", "DELETE", "/favorites/clients/{}"): ("clear", "favorite"),
+    ("invoices", "GET", "/invoices/{}"): ("by_id", "invoice"),
+    ("invoices", "GET", "/invoices/by-order/{}"): ("by_order", "invoice"),
+    ("invoices", "GET", "/orders/{}"): ("by_id", "order"),
+    ("invoices", "GET", "/orders/client/{}"): ("by_client", "order"),
+}
+
+
 class OperationMap:
     def __init__(self, corpus: Corpus):
         self.snapshot_id = corpus.snapshot_id
@@ -90,6 +101,11 @@ class OperationMap:
                 name = _split(doc.operation_id or "")
                 if "webhook" in name.split() and name.startswith("receive "):
                     supplemental["receive", Concept("entity", "webhook", "payments")].append(doc)
+            path = re.sub(r"\{[^/{}]+\}", "{}", doc.payload["path"].rstrip("/"))
+            role = _ROUTE_ROLES.get((doc.source.service, doc.payload["method"].upper(), path))
+            if role:
+                action, entity = role
+                supplemental[action, Concept("entity", entity, doc.source.service)].append(doc)
             key = _key(doc)
             if key:
                 buckets[key].append(doc)

@@ -1,0 +1,45 @@
+issue:
+  en: [issue, generate, generation, invoicing, duplicate invoice, start invoice, same completed order, order owner, different customer, another customer, someone else]
+  pl: [wystawić, wystawianie, wystawienie, wystawieniu, generowanie, wygenerować, innego klienta]
+claim:
+  en: [generation claim, claimed generation, generation locked]
+  pl: [rezerwacja generowania, zajął generowanie]
+file:
+  en: [pdf, invoice file, download, blob, media type]
+  pl: [plik, pliku, pobieranie, pobranie pliku]
+invoice_reference:
+  en: [invoice id, invoice identifier, invoiceId]
+  pl: [id faktury]
+order_reference:
+  en: [order id, order identifier, orderId, by order, order lookup]
+  pl: [id zamówienia, identyfikatorze zamówienia, numerze zamówienia]
+history:
+  en: [order history, orders by client, orders for client, past orders, previous orders, customer orders, client orders]
+  pl: [historię zamówień, historia zamówień, zamówienia klienta]
+transition:
+  en: [transition, status change, change order status, update order status, transitions, status updates, change status, update status, from created, states]
+  pl: [przejścia, zmiany statusu, zmienić status, zmiana statusu]
+checkout:
+  en: [checkout, into an order, to order, place the order, create order, create an order, order from]
+  pl: [utworzeniu zamówienia, utworzyć zamówienie, złożyć zamówienie, złożeniu zamówienia]
+initialize:
+  en: [initialize, initializes, first cart, set up, new basket]
+  pl: [utworzyć, pierwszy koszyk, założyć]
+replace:
+  en: [write, replace, overwrite, update, old lines, old items, new cart payload, edit]
+  pl: [zastępuje, zastąpić, zmienić, aktualizacja, zaktualizować]
+append:
+  en: [append, appends, add, new version]
+  pl: [dodaje, dodać, nową wersję, nowa wersja]
+lookup:
+  en: [get, read, lookup, current, latest, recent, fetch, find, open, show, list]
+  pl: [odczytać, pobrać, najnowsze, bieżący, znajdź, znaleźć, pokaż]
+metadata:
+  en: [metadata]
+  pl: [metadane, metadanymi]
+creation:
+  en: [create, creation]
+  pl: [tworzenie, stworzyć]
+eligibility:
+  en: [order status, order state, validation policy, eligible, eligibility, required status, prerequisite]
+  pl: [statusu zamówienia, status zamówienia, stan zamówienia, warunki wystawienia]

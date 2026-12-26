@@ -1,0 +1,30 @@
+registration:
+  en: [registration, register, signup, sign up, new customer, customer creation, create customer, create a customer, create an admin, create admin, create an administrator, create administrator, create a client, create client, on create]
+  pl: [zarejestrować, rejestracji, rejestracja, rejestruje, tworzeniu klienta, tworzenie klienta, założyć konto, utworzyć klienta, utworzyć administratora]
+external:
+  en: [external, identity provider, account reference, externalId]
+  pl: [zewnętrznym, zewnętrznego, zewnętrzne, zewnętrzny]
+personal:
+  en: [personal, individual, individual data]
+  pl: [osobowe, osobowych, indywidualne]
+change:
+  en: [edit, edits, editing, update, changes, change, modify, concurrent, write, save]
+  pl: [zmienić, zmiana, edycji, edytować, aktualizacja, zaktualizować, zapis]
+attach:
+  en: [add, attach, attaches, create, link, new business profile]
+  pl: [dodać, dodanie, dodaj, utworzyć, utwórz, przypisać, podpiąć]
+business:
+  en: [business, tax id, tax identifier]
+  pl: [nip, nipem]
+bookmark:
+  en: [save to favorites, bookmark a product, bookmark product, saved product, product saved, duplicate favorite, favorite duplicate, already in my favorites, already in favorites]
+  pl: [zapisany produkt, zapisać produkt, ponowne dodanie produktu]
+remove:
+  en: [delete, remove, unbookmark]
+  pl: [usunąć, usuń, usunięcie]
+clear:
+  en: [clear, empty my, empty a, empty client, wipe, remove all, delete all, delete every, remove every]
+  pl: [wyczyścić, wyczyść, usunąć wszystkie, usuń wszystkie]
+lookup:
+  en: [get, read, lookup, list, load, see, fetch, show, view]
+  pl: [odczytać, pobrać, pokaż, wyświetlić, lista]
