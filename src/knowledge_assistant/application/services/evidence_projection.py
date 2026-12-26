@@ -6,6 +6,7 @@ from knowledge_assistant.domain.faq import matches_faq, question_key
 from knowledge_assistant.domain.models import Document
 
 from .evidence_catalog import Intent, documented_example, policy_rules
+from .payment_outcomes import expected_outcomes
 
 PRODUCT_DETAILS = frozenset({"GetMobilePhoneHistory", "GetTopMobilePhones", "DeleteMobilePhone"})
 MAX_INPUT_BYTES = 64000
@@ -231,6 +232,16 @@ def project(doc: Document, question: str = "") -> dict:
             entry["matchedExpectedScenarios"] = doc.payload.get("scenarioDocumentIds", [])
         elif doc.kind == "scenario":
             entry["evidenceRole"] = "expected_behavior"
+            if outcomes := expected_outcomes(doc):
+                entry["expectedOutcomesInOrder"] = outcomes
+        elif doc.kind == "flow" and doc.source.service == "payments":
+            value = doc.payload.get("value")
+            if isinstance(value, dict):
+                entry["declaredFlow"] = {
+                    k: snippet(value[k], 320)
+                    for k in ("kind", "description", "effects", "failures", "projection")
+                    if isinstance(value.get(k), str)
+                }
     entry["contentLimited"] = limited
     return entry
 

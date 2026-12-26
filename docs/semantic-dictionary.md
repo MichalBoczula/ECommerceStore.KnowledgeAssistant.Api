@@ -208,3 +208,22 @@ ranking step. The business vocabulary requires no new search index.
 Run `pytest -q tests/domain/test_business_topics.py tests/application/test_topic_ranking.py tests/semantic`.
 The language matrix checks interpretation. Use a separate live benchmark to
 measure citations and answer quality.
+
+### Payments lifecycle evidence (KA-59 through KA-61)
+
+For a single Payments question, a unique reviewed scenario can identify a
+checkout timeout, an expired session or invoice recovery after Paid. Generic
+timeouts may need both reviewed scenarios because Stripe may already have
+accepted the request. Specific or conflicting conditions retain normal search.
+An HTTP flow must match the operation. Fulfillment uses the separately declared
+worker command in the same snapshot. Neither document establishes an API edge.
+
+The model receives selected BDD outcome fields in step order, including retry
+and completion, even if a long table falls outside the text excerpt. These
+are expectations. Only execution evidence describes a run.
+
+If verification removes an entire explanation, Payments can render a documented
+route or expected results using only that section's cited, in-scope documents.
+The answer remains partial and retains the verification warning. Compare source
+coverage, withheld explanations, payload sizes and answer quality separately
+when replaying the Payments questions against a deployed snapshot.

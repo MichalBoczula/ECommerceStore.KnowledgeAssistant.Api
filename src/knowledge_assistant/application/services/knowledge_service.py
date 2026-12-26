@@ -16,7 +16,7 @@ from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.conditions import interpret, matches
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
-from knowledge_assistant.domain.semantic.payment_focus import payment_focus
+from knowledge_assistant.domain.semantic.payment_focus import payment_focus, payment_support
 from knowledge_assistant.domain.semantic.topics import (
     business_topics,
     price_writes,
@@ -152,7 +152,10 @@ class KnowledgeService:
                     selected, self.corpus.documents, query, self._limit(query)
                 )
             if payment and docs:
-                docs = [payment, *(d for d in docs if d.id != payment.id)][: self._limit(query)]
+                support = payment_support(body.question, payment, self.corpus.documents)
+                docs = list({d.id: d for d in [payment, *support, *docs]}.values())[
+                    : self._limit(query)
+                ]
             if relevant or preferred:
                 ranked = prioritize(docs, relevant, "validation" in mapping.sections)
                 if preferred and (ranked or product_scope):
