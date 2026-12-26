@@ -35,6 +35,7 @@ from .context_expansion import expand_context
 from .conversation import FollowUp, plan_tests, remember, resolve
 from .cross_service import search_all
 from .dependency_answers import answer_dependencies
+from .documented_lookup import component_fields, component_plan, invoice_plan, order_lookup
 from .evidence_catalog import requests_endpoint_matrix
 from .evidence_planner import plan_api_lookup, recovered_contract
 from .profiling import measure, route
@@ -259,6 +260,41 @@ class KnowledgeService:
                     )
             else:
                 relevant = price_writes(body.question, body.service, self.operations)
+            lookup = None
+            if (
+                body.service == "invoices"
+                and key
+                and key[0] == "by_order"
+                and key[1].name == "invoice"
+                and preferred
+                and order_lookup(body.question)
+                and preferred.source.service == body.service
+                and preferred.source.snapshot_id == body.snapshot_id
+                and self._pinned.get(preferred.id) == preferred
+            ):
+                lookup = preferred, invoice_plan(preferred)
+            elif (
+                body.service == "products"
+                and not key
+                and (fields := component_fields(body.question))
+            ):
+                lookup = component_plan(
+                    body.question, fields, self._pinned.values(), body.snapshot_id
+                )
+            if lookup:
+                source, verified = lookup
+                route("documented_lookup")
+                trace("documented_lookup", body.service)
+                with measure("assembly", body.service):
+                    answer = assemble(
+                        body,
+                        [source],
+                        verified,
+                        "evidence",
+                        self.retriever.mode,
+                        self.corpus.is_demo,
+                    )
+                return review_local(answer, [source], body.question)
         if (
             not preferred
             and not relevant

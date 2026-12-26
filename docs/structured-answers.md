@@ -205,3 +205,20 @@ Ranking only rearranges retrieved evidence. It leaves citation checks and
 byte limits in place. The model is instructed to describe conflicting
 evidence and mark unresolved claims as partial. Compare model answers
 separately from local source ranks.
+
+## Scoped document lookups
+
+The `documented_lookup` route answers two narrow questions directly from
+the active snapshot. It skips search and model planning and uses the
+standard answer assembler, source checks and conversation handling.
+
+- An invoice lookup by order identifier requires a unique operation mapped
+  to the invoice by-order role. The contract supplies the path and parameters.
+- A CPU or GPU presence question requires one Products policy covering every
+  requested component. Only the matching rules are shown. The answer stays
+  partial because a value constraint alone cannot establish what happens
+  when a JSON property is omitted or whether the write executes the policy.
+
+Additional intents, ambiguous sources and incomplete coverage leave the
+usual planning path in place. Follow-ups and multi-service questions keep
+their existing routing. Unverified model output can still fail verification.

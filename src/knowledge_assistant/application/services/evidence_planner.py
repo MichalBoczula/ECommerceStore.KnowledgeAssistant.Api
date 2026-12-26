@@ -14,21 +14,23 @@ from .evidence_catalog import (
 )
 
 
-def _validation_section(doc: Document) -> PlanSection | None:
-    if not (rules := policy_rules(doc)):
+def validation_section(doc: Document, rule_ids: list[str] | None = None) -> PlanSection | None:
+    if rule_ids is None:
+        rule_ids = list(policy_rules(doc))
+    if not rule_ids:
         return None
     return PlanSection(
         type="validation",
         title="Validation",
         text="",
-        rule_ids=list(rules)[:100],
+        rule_ids=rule_ids[:100],
         document_id=doc.id,
         generated_example_json=None,
         source_ids=[doc.source.id],
     )
 
 
-def _contract_section(doc: Document) -> PlanSection:
+def contract_section(doc: Document) -> PlanSection:
     return PlanSection(
         type="api_contract",
         title=doc.title,
@@ -48,7 +50,7 @@ def recovered_contract(doc: Document, polish: bool) -> AnswerPlan:
         else "The model answer could not be verified. Here is the selected operation contract. "
         "You can ask for its HTTP response or tests."
     )
-    return AnswerPlan(status="partial", sections=[_contract_section(doc)], limitations=[message])
+    return AnswerPlan(status="partial", sections=[contract_section(doc)], limitations=[message])
 
 
 def plan_api_lookup(question: str, documents: list[Document], limit: int) -> AnswerPlan | None:
@@ -73,12 +75,12 @@ def plan_api_lookup(question: str, documents: list[Document], limit: int) -> Ans
             )
         ]
     else:
-        sections = [_contract_section(doc) for doc in contracts]
+        sections = [contract_section(doc) for doc in contracts]
     if intent(question).validation:
         operations = {doc.operation_id for doc in contracts if doc.operation_id}
         for doc in documents:
             if operations.intersection(doc.payload.get("operationIds", [])):
-                if section := _validation_section(doc):
+                if section := validation_section(doc):
                     sections.append(section)
     response_requested = requests_http_response(question)
     if (is_get_lookup(question) or response_requested) and len(contracts) == 1:
@@ -125,10 +127,10 @@ class EvidencePlanner:
         ]
         if requested.validation:
             for doc in select_policies(question, documents, contract, flows):
-                if section := _validation_section(doc):
+                if section := validation_section(doc):
                     sections.append(section)
         if contract is not None:
-            sections.append(_contract_section(contract))
+            sections.append(contract_section(contract))
         for doc in flows:
             sections.append(
                 PlanSection(
