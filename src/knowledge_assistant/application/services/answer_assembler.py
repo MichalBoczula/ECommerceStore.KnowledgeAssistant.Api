@@ -52,6 +52,10 @@ def _operation_fields(payload: dict) -> dict:
     }
 
 
+def link_warning(operation_id: str) -> str:
+    return f"Documentation links for {operation_id} contain unresolved evidence."
+
+
 def assemble(
     query: Query,
     documents: list[Document],
@@ -268,10 +272,18 @@ def assemble(
             and doc.operation_id in operations
             and doc.payload.get("ingestionWarnings")
         ):
-            used.add(doc.source.id)
-            limit(
-                "Documentation links for " + str(doc.operation_id) + " contain unresolved evidence."
-            )
+            warning = link_warning(str(doc.operation_id))
+            limit(warning)
+            if doc.source.id not in used:
+                sections.append(
+                    ExplanationSection(
+                        type="explanation",
+                        title="Documentation links",
+                        content=warning,
+                        source_ids=[doc.source.id],
+                    )
+                )
+                used.add(doc.source.id)
     if validation_rules and not is_demo:
         limit(
             "Published rules and documentation links do not prove that every rule ran at runtime.",

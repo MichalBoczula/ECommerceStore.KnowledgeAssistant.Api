@@ -8,6 +8,7 @@ from knowledge_assistant.application.services.evidence_catalog import Intent, in
 from knowledge_assistant.application.services.evidence_projection import (
     MAX_DOCUMENT_BYTES,
     MAX_INPUT_BYTES,
+    PRODUCT_DETAILS,
     empty_body,
     encoded,
     project,
@@ -110,8 +111,15 @@ def build_context(
         elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
             priority["flow"] = 0
     key = question_key(question)
-    # Preserve the reviewed checkout group ahead of incidental hits under byte pressure.
+    # Keep the selected operation under byte pressure from verbose scenarios.
     reserved = set()
+    if (
+        documents
+        and documents[0].kind == "api_contract"
+        and documents[0].source.service == "products"
+        and documents[0].operation_id in PRODUCT_DETAILS
+    ):
+        reserved.add(documents[0].id)
     if any(
         d.kind == "api_contract" and d.operation_id == "receiveStripeWebhook" for d in documents
     ):

@@ -85,3 +85,51 @@ def test_price_save_ranks_both_writes_above_unrelated_quantity_policy(demo):
     assert prioritize([quantity, update, create], relevant, True) == [update, create, quantity]
     assert not price_writes("Save my price filter", "products", index)
     assert not price_writes("Can I save the price?", "payments", index)
+
+
+@pytest.mark.parametrize(
+    "number,target",
+    [(14, "GetMobilePhoneHistory"), (15, "GetMobilePhoneHistory"), (16, "GetTopMobilePhones")],
+)
+def test_revision_and_top_variants_isolate_the_selected_operation(demo, number, target):
+    import json
+    from pathlib import Path
+
+    from knowledge_assistant.domain.semantic.normalization import normalize_question
+    from knowledge_assistant.infrastructure.planning.evidence_context import build_context
+
+    seed = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    history = contract(seed, "GetMobilePhoneHistory", "/mobile-phones/{id}/history")
+    top = contract(seed, "GetTopMobilePhones", "/mobile-phones/top")
+    for doc in (history, top):
+        doc.payload.update(operationId=doc.operation_id, operation={"description": doc.title})
+    history.payload["operation"]["parameters"] = [
+        {"name": "pageSize", "in": "query", "description": "Positive size"}
+    ]
+    other = next(d for d in demo.corpus.documents if d.kind == "scenario").model_copy(deep=True)
+    other.operation_id = None
+    other.payload = {
+        "operationIds": [
+            top.operation_id if target == history.operation_id else history.operation_id
+        ]
+    }
+    corpus = demo.corpus.model_copy(update={"documents": [history, top, other]})
+    retrieval = Mock(mode="azure_hybrid")
+    retrieval.search.return_value = [other, top, history]
+    service = KnowledgeService(corpus, retrieval, EvidencePlanner())
+    service._answer = Mock(return_value=Mock(status="answered"))
+    suite = json.loads(Path("evaluation/semantic-660.json").read_bytes())
+    variants = next(item["questions"] for item in suite if item["id"] == f"PROD-FAQ-{number}")
+    for question in variants.values():
+        q = Query(
+            question=normalize_question(question),
+            service="products",
+            snapshot_id=corpus.snapshot_id,
+        )
+        service._query(q, None)
+        _, docs, _, mapping = service._answer.call_args.args
+        assert [d.operation_id for d in docs] == [target], question
+        row = build_context(q.question, docs, mapping).body["evidence"][0]
+        assert row["operationDescription"] == seed.title
+        if target == history.operation_id:
+            assert row["parameterDescriptions"] == {"pageSize": "Positive size"}

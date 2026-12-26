@@ -73,6 +73,27 @@ class FollowUp:
     candidates: list[Document]
     constraint: str
 
+    def linked_tests(
+        self, selected: list[Document], docs: list[Document], query: Query, limit: int
+    ) -> list[Document]:
+        targets = {
+            op.operation_id
+            for op in ([self.operation] if self.operation else self.candidates)
+            if op.source.service == query.service and op.operation_id
+        }
+        if not targets:
+            return selected
+        linked = [
+            doc
+            for doc in docs
+            if doc.source.service == query.service
+            and doc.source.snapshot_id == query.snapshot_id
+            and doc.kind in {"scenario", "execution"}
+            and targets.intersection(doc.payload.get("operationIds") or [])
+        ]
+        matches = self.select(linked)
+        return list({d.id: d for d in [*selected, *matches]}.values())[:limit]
+
     def select(self, docs: list[Document]) -> list[Document]:
         if self.kind != "tests":
             if not self.operation:
@@ -116,14 +137,16 @@ class FollowUp:
         if not self.constraint:
             return tests
         matching = [d for d in tests if _matches_constraint(d, self.constraint)]
-        cases = {d.id for d in matching if d.kind == "scenario"}
+        cases = {d.id: d for d in matching if d.kind == "scenario"}
         return [
             d
             for d in tests
             if d in matching
             or (
                 d.kind == "execution"
-                and cases.intersection(d.payload.get("scenarioDocumentIds", []))
+                and len(ids := d.payload.get("scenarioDocumentIds") or []) == 1
+                and ids[0] in cases
+                and d.id in (cases[ids[0]].payload.get("executionDocumentIds") or [])
             )
         ]
 
@@ -136,14 +159,19 @@ def _matches_constraint(doc: Document, constraint: str) -> bool:
         ]
         content = " ".join([doc.title, str(doc.payload.get("description", "")), *steps])
     else:
-        content = f"{doc.title} {doc.content}"
+        steps = [
+            str(step.get("text") or "")
+            for step in doc.payload.get("steps") or []
+            if isinstance(step, dict)
+        ]
+        content = "\n".join([doc.title, doc.content, *steps])
     if intent(constraint) == "failure":
         return mentions_failure(content)
     if match := _CONDITION.search(constraint.rstrip("?.!")):
         field, value = map(re.escape, match.groups())
         return bool(
             re.search(
-                rf"\b{field}\b[\s:=\"']*(?:(?:is|equals|wynosi|jest)\s+)?{value}(?![\w.])",
+                rf"\b{field}\b[\s:=\"']*(?:(?:is|equals|wynosi|jest)\s+)?{value}(?!\w|[.,]\d)",
                 content,
                 re.I,
             )

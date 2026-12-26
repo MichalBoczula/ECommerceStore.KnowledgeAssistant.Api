@@ -11,6 +11,7 @@ from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.models import Corpus
 
 from ..contracts import Answer, Query
+from ..services.answer_assembler import link_warning
 from ..services.claim_verification import verify_edges
 from ..services.dependency_answers import dependency_sources
 
@@ -61,9 +62,38 @@ class Verdict(BaseModel):
         }
 
 
+def _legacy_warnings(answer: Answer, corpus: Corpus, extra: set[str]) -> dict[str, str]:
+    """Bind old limitation-only citations to pinned contracts without changing captured sections."""
+    if not extra:
+        return {}
+    contracts = {
+        (s.operation_id, sid)
+        for s in answer.sections
+        if s.type == "api_contract"
+        for sid in s.source_ids
+    }
+    operations = {
+        (d.source.service, d.operation_id)
+        for d in corpus.documents
+        if d.kind == "api_contract" and (d.operation_id, d.source.id) in contracts
+    }
+    return {
+        d.source.id: link_warning(d.operation_id)
+        for d in corpus.documents
+        if d.source.id in extra
+        and d.kind == "operation_links"
+        and d.operation_id
+        and d.payload.get("ingestionWarnings")
+        and (d.source.service, d.operation_id) in operations
+        and link_warning(d.operation_id) in answer.limitations
+    }
+
+
 def evidence_packet(query: Query, answer: Answer, corpus: Corpus, graph: DependencyGraph) -> dict:
     verify_edges(answer, graph)
     ids = {sid for s in answer.sections for sid in s.source_ids}
+    warnings = _legacy_warnings(answer, corpus, {s.id for s in answer.sources} - ids)
+    ids.update(warnings)
     if (
         query.snapshot_id != corpus.snapshot_id
         or answer.service != query.service
@@ -111,6 +141,7 @@ def evidence_packet(query: Query, answer: Answer, corpus: Corpus, graph: Depende
         raise EvidenceVerificationError("Unknown citation")
     return {
         "question": query.question,
+        **({"limitationSources": warnings} if warnings else {}),
         "answer": answer.model_dump(
             by_alias=True,
             include={

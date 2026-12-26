@@ -7,6 +7,7 @@ from knowledge_assistant.domain.models import Document
 
 from .evidence_catalog import Intent, documented_example, policy_rules
 
+PRODUCT_DETAILS = frozenset({"GetMobilePhoneHistory", "GetTopMobilePhones", "DeleteMobilePhone"})
 MAX_INPUT_BYTES = 64000
 MAX_DOCUMENT_BYTES = 12000
 
@@ -132,20 +133,27 @@ def project(doc: Document, question: str = "") -> dict:
                 continue
             entry["rules"].append(row)
     elif doc.kind == "api_contract":
-        if doc.source.service == "payments" and doc.operation_id in {
+        product = doc.source.service == "products" and doc.operation_id in PRODUCT_DETAILS
+        payment = doc.source.service == "payments" and doc.operation_id in {
             "createOrderCheckout",
             "receiveStripeWebhook",
-        }:
+        }
+        if product or payment:
             operation = doc.payload.get("operation", {})
             description = operation.get("description")
             if isinstance(description, str) and description:
                 entry["operationDescription"] = snippet(description, 512)
                 limited |= entry["operationDescription"] != description
+            allowed = (
+                {("query", "pageNumber"), ("query", "pageSize")}
+                if product
+                else {("header", "Stripe-Signature"), ("path", "order_id")}
+            )
             for param in operation.get("parameters") or []:
-                if not isinstance(param, dict) or (param.get("in"), param.get("name")) not in {
-                    ("header", "Stripe-Signature"),
-                    ("path", "order_id"),
-                }:
+                if (
+                    not isinstance(param, dict)
+                    or (param.get("in"), param.get("name")) not in allowed
+                ):
                     continue
                 text = param.get("description")
                 if isinstance(text, str) and text:

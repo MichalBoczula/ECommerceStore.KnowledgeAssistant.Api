@@ -5,6 +5,7 @@ from time import monotonic
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.errors import (
     EvidenceVerificationError,
+    ModelCompletionError,
     ModelFormatError,
     ModelSelectionError,
 )
@@ -13,10 +14,15 @@ from knowledge_assistant.domain.faq_support import checkout_evidence
 from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
-from knowledge_assistant.domain.semantic.topics import price_writes, prioritize, topic_key
+from knowledge_assistant.domain.semantic.topics import (
+    business_topics,
+    price_writes,
+    prioritize,
+    topic_key,
+)
 
 from ..contracts import Answer, Catalog, Query, Snapshot
-from ..errors import DependencyUnavailableError, SnapshotNotActiveError
+from ..errors import AnswerAssemblyError, DependencyUnavailableError, SnapshotNotActiveError
 from ..planning import AnswerPlan
 from ..ports import AnswerPlanner, KnowledgeRetriever, ProfiledPlanner, QuerySearchFactory, Search
 from .allure_examples import add_allure_examples
@@ -110,29 +116,22 @@ class KnowledgeService:
             docs = self._retrieve(query, search_fn)
             if follow:
                 selected = follow.select(docs)
-                if selected or follow.kind != "tests" or body.service != "all":
+                if follow.kind != "tests" or (selected and not follow.constraint):
                     return selected
-                # A cross-service branch may have retrieved only contracts. Recover
-                # explicit links from the pinned snapshot, never by title similarity.
-                targets = {
-                    op.operation_id
-                    for op in follow.candidates
-                    if op.source.service == query.service and op.operation_id
-                }
-                if not targets:
-                    return []
-                linked = [
-                    doc
-                    for doc in self.corpus.documents
-                    if doc.source.service == query.service
-                    and doc.source.snapshot_id == query.snapshot_id
-                    and doc.kind in {"scenario", "execution"}
-                    and targets.intersection(doc.payload.get("operationIds") or [])
-                ]
-                return follow.select(linked)[: self._limit(query)]
+                # A top-k page may omit the exact example row or its execution.
+                return follow.linked_tests(
+                    selected, self.corpus.documents, query, self._limit(query)
+                )
             if relevant or preferred:
                 ranked = prioritize(docs, relevant, "validation" in mapping.sections)
-                if preferred and ranked:
+                if preferred and (ranked or product_scope):
+                    if product_scope:
+                        ranked = [
+                            d
+                            for d in ranked
+                            if d.operation_id in relevant
+                            or relevant.intersection(d.payload.get("operationIds") or [])
+                        ]
                     bundle = checkout_evidence(body.question, preferred, self._pinned)
                     ranked = list({d.id: d for d in [preferred, *bundle, *ranked]}.values())
                 return ranked[: self._limit(query)]
@@ -152,12 +151,28 @@ class KnowledgeService:
         def plan(task: SearchTask, docs: list[Document]) -> Answer:
             try:
                 return self._answer(task, docs, follow, mapping)
-            except (ModelFormatError, ModelSelectionError) as error:
+            except (
+                ModelFormatError,
+                ModelSelectionError,
+                ModelCompletionError,
+                AnswerAssemblyError,
+            ) as error:
                 # A scope must have been selected independently of the rejected answer.
                 # Never guess from the top search hit or recover a cross-service branch.
                 if routing.route != "scoped" or self.planner.mode != "model":
                     raise
                 selected = (follow.operation,) if follow and follow.operation else hints
+                if repeat_delete:
+                    selected = (preferred,)
+                elif isinstance(error, (ModelCompletionError, AnswerAssemblyError)):
+                    raise
+                if isinstance(error, AnswerAssemblyError) and error.code not in {
+                    "wrong_source_type",
+                    "uncited_artifact",
+                    "invalid_citation",
+                    "unknown_rule",
+                }:
+                    raise
                 key = question_key(body.question)
                 matches = {
                     doc.id
@@ -195,6 +210,7 @@ class KnowledgeService:
             mapping = map_answer(body.question, routing)
         hints = ()
         preferred = None
+        product_scope = repeat_delete = False
         relevant = frozenset()
         if not follow and routing.route == "scoped" and not routing.candidates:
             key = topic_key(body.question, body.service)
@@ -202,6 +218,15 @@ class KnowledgeService:
                 preferred = self.operations.hint(key, body.question)
                 if preferred and preferred.operation_id:
                     relevant = frozenset({preferred.operation_id})
+                    repeat_delete = (
+                        body.service == "products"
+                        and preferred.payload.get("method") == "DELETE"
+                        and {"removal", "inactive"} <= business_topics(body.question, "products")
+                    )
+                    product_scope = repeat_delete or (
+                        body.service == "products"
+                        and key[1].name in {"mobile_phone_history", "top_phones"}
+                    )
             else:
                 relevant = price_writes(body.question, body.service, self.operations)
         if (
