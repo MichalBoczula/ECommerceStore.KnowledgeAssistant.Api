@@ -8,7 +8,6 @@ from knowledge_assistant.application.services.evidence_catalog import Intent, in
 from knowledge_assistant.application.services.evidence_projection import (
     MAX_DOCUMENT_BYTES,
     MAX_INPUT_BYTES,
-    PRODUCT_DETAILS,
     empty_body,
     encoded,
     project,
@@ -16,9 +15,8 @@ from knowledge_assistant.application.services.evidence_projection import (
 from knowledge_assistant.application.services.evidence_projection import (
     schema_context as schema_context,
 )
+from knowledge_assistant.application.services.evidence_ranking import rank_evidence
 from knowledge_assistant.domain.errors import ModelSelectionError
-from knowledge_assistant.domain.faq import matches_faq, question_key
-from knowledge_assistant.domain.faq_support import checkout_faq, webhook_evidence
 from knowledge_assistant.domain.models import Document
 
 
@@ -101,37 +99,7 @@ def build_context(
         )
     body = empty_body(question, requested)
     result = EvidenceContext(body, {}, set(), {}, set(), set(), False)
-    priority = {
-        "api_contract": 0 if requested.contract else 3,
-        "validation": 1 if requested.validation else 3,
-    }
-    if mapping:
-        if mapping.profile == Profile.TESTS:
-            priority.update(scenario=0, execution=0)
-        elif mapping.profile in (Profile.FLOW, Profile.CROSS_SERVICE, Profile.FAILURE):
-            priority["flow"] = 0
-    key = question_key(question)
-    # Keep the selected operation under byte pressure from verbose scenarios.
-    reserved = set()
-    if (
-        documents
-        and documents[0].kind == "api_contract"
-        and documents[0].source.service == "products"
-        and documents[0].operation_id in PRODUCT_DETAILS
-    ):
-        reserved.add(documents[0].id)
-    if any(
-        d.kind == "api_contract" and d.operation_id == "receiveStripeWebhook" for d in documents
-    ):
-        reserved.update(d.id for d in webhook_evidence(question, documents))
-    for doc in documents:
-        if faq_id := checkout_faq(question, doc):
-            reserved.add(doc.id)
-            reserved.update(doc.payload["faqSupportingIds"][faq_id])
-    ordered = sorted(
-        documents,
-        key=lambda d: (not matches_faq(d, key), d.id not in reserved, priority.get(d.kind, 2)),
-    )
+    ordered = rank_evidence(question, documents, requested, mapping)
     # The envelope includes the empty brackets. Only later entries need a comma.
     used = len(encoded(body))
     for doc in ordered:

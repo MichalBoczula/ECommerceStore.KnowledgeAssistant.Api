@@ -497,3 +497,40 @@ bypasses saved agent instructions and does not change the deployed agent.
 The capture replay reports supporting-source coverage separately. Complete
 support without an approved citation still counts as a miss for `anyApproved`.
 Neither citation metric establishes factual correctness.
+
+## KA-51 evidence ranking
+
+The planner ranks the supplied candidate list before serializing evidence.
+Exact FAQ matches come first, followed by the primary and supporting documents
+of protected groups. Within a tier, the position contribution is 24 / (rank + 1)
+using one-based rank. The first three hits therefore start with 12, 8 and 6
+points. Intent, operation identifiers, scoped links, validation fields, titles
+and the best matching FAQ alias can change that order. Repeated aliases do
+not accumulate points. Equal scores retain the input order.
+
+The weights are heuristics. The original question, document contents, byte
+limits and citation verification remain unchanged. Ranking cannot recover an
+absent source. Check candidate recall separately before adjusting weights.
+
+### Offline comparison on the KA-50 snapshot
+
+Freeze each normalized question, profile, sections and ordered document IDs
+at the first scoped planning boundary. Project those same documents with
+both versions of `build_context`. Use the first document from the approved
+FAQ group present in `document_sources` to calculate its rank. Count missing
+groups as zero for reciprocal rank and as misses for top-k. Candidate order
+is measured after local retrieval and expansion, before context projection.
+
+| Order | First | Top 3 | Present | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| Candidate list | 297 | 364 | 449 | 0.711 |
+| KA-50 projection | 131 | 199 | 449 | 0.413 |
+| KA-51 projection | 315 | 383 | 449 | 0.751 |
+
+These are development measurements on the 480 single-service variants in
+`semantic-660.json` with snapshot `v1-838bfd35950d4a1a1a0b`. They include
+projection probes for questions that may take a deterministic answer path.
+Seven previous first-place hits moved to second. No previous top-three hit
+left the top three. Multi-service questions have service-set expectations
+and are excluded from this document-rank calculation. Confirm generated
+answers and citations separately on DEV using the same model and snapshot.
