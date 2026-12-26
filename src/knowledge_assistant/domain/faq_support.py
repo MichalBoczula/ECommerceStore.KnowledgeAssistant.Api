@@ -2,6 +2,8 @@
 
 from .faq import faq_aliases, faq_allure_examples, question_key, supporting_sources
 from .models import Document
+from .semantic.conditions import interpret
+from .semantic.conditions import matches as matches_condition
 from .semantic.topics import checkout_topic, webhook_topic
 
 
@@ -76,6 +78,21 @@ def webhook_evidence(question: str, scoped: list[Document]) -> list[Document]:
         return []
     primary, key = matches[0]
     documents = [primary, contract] if primary != contract else [contract]
+    # This path bypasses general FAQ expansion. Ranking may see only a subset
+    # of the pinned documents, so never require or invent an absent alternative.
+    condition = interpret(question)
+    alternatives = primary.payload.get("faqAlternativeIds", {}).get(key, [])
+    for doc in scoped:
+        if (
+            doc.id in alternatives
+            and doc.kind == "scenario"
+            and doc.source.service == contract.source.service
+            and doc.source.snapshot_id == contract.source.snapshot_id
+            and contract.operation_id in (doc.payload.get("operationIds") or [])
+            and (not condition or matches_condition(condition, doc))
+            and doc not in documents
+        ):
+            documents.append(doc)
     # Scenario definitions describe expectations even when the execution is unavailable.
     for ref in faq_allure_examples(primary).get(key, []):
         if ref["coverage"] != "direct":

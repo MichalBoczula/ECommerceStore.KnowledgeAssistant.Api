@@ -62,6 +62,39 @@ def faq_sources(corpus: Corpus) -> dict[str, tuple[Document, ...]]:
     return sources
 
 
+def citation_runs(targets: tuple[Document, ...], by_id: dict[str, Document]) -> dict[str, str]:
+    """Map verified passed run source IDs to their approved scenario source IDs.
+
+    Only explicitly reviewed FAQ targets qualify. Shared operation names,
+    supporting evidence and related Allure examples grant no equivalence.
+    """
+    result = {}
+    for case in targets:
+        if case.kind != "scenario" or not case.operation_id:
+            continue
+        links = case.payload.get("executionDocumentIds")
+        if not isinstance(links, list):
+            continue
+        for identity in links:
+            run = by_id.get(identity) if isinstance(identity, str) else None
+            if (
+                run is not None
+                and run.id == identity
+                and run.kind == "execution"
+                and run.payload.get("status") == "passed"
+                and run.payload.get("scenarioDocumentIds") == [case.id]
+                and run.source.service == case.source.service
+                and run.source.snapshot_id == case.source.snapshot_id
+                and run.source.commit_sha == case.source.commit_sha
+                and run.source.bundle_sha256 == case.source.bundle_sha256
+                and run.operation_id == case.operation_id
+                and run.payload.get("operationIds", [run.operation_id]) == [case.operation_id]
+                and case.payload.get("operationIds", [case.operation_id]) == [case.operation_id]
+            ):
+                result[run.source.id] = case.source.id
+    return result
+
+
 def _summary(rows: list[dict]) -> dict:
     bundles = [r for r in rows if r["completeBundle"] is not None]
     return {

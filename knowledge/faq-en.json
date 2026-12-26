@@ -435,6 +435,12 @@
         {
           "scenarioId": "REF06_Validation_NullIndividual"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF06_Validation_NullIndividual"
+        }
       ]
     },
     {
@@ -486,6 +492,16 @@
         {
           "scenarioId": "REF07_CreateCustomer_01"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF07_CreateCustomer_01"
+        },
+        {
+          "kind": "flow",
+          "reference": "CreateCustomer"
+        }
       ]
     },
     {
@@ -499,6 +515,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF07_GetCustomerByExternalId_01"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF07_GetCustomerByExternalId_01"
+        },
+        {
+          "kind": "flow",
+          "reference": "GetCustomerByExternalId"
         }
       ]
     },
@@ -556,6 +582,20 @@
         {
           "scenarioId": "REF07_AddCompany_01"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF07_AddCompany_01"
+        },
+        {
+          "kind": "scenario",
+          "reference": "REF06_Validation_AddCompany_DuplicateTax"
+        },
+        {
+          "kind": "flow",
+          "reference": "AddCompany"
+        }
       ]
     },
     {
@@ -569,6 +609,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF08_CustomerUpdate_409_ConcurrentChange"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF08_CustomerUpdate_409_ConcurrentChange"
+        },
+        {
+          "kind": "flow",
+          "reference": "UpdateIndividualData"
         }
       ]
     },
@@ -597,6 +647,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF07_GetAdminByExternalId_02"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF07_GetAdminByExternalId_02"
+        },
+        {
+          "kind": "flow",
+          "reference": "GetAdminByExternalId"
         }
       ]
     },
@@ -639,6 +699,16 @@
       "allureExamples": [
         {
           "scenarioId": "REF07_AddProductToFavorites_04"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "REF07_AddProductToFavorites_04"
+        },
+        {
+          "kind": "flow",
+          "reference": "AddProductToFavorites"
         }
       ]
     },
@@ -710,6 +780,12 @@
         {
           "scenarioId": "INV01_CreateInvoiceForOrder_07"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "INV01_CreateInvoiceForOrder_07"
+        }
       ]
     },
     {
@@ -724,6 +800,12 @@
         {
           "scenarioId": "INV01_CreateInvoiceForOrder_02"
         }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "INV01_CreateInvoiceForOrder_02"
+        }
       ]
     },
     {
@@ -737,6 +819,16 @@
       "allureExamples": [
         {
           "scenarioId": "INV01_CreateInvoiceForOrder_11"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "INV01_CreateInvoiceForOrder_11"
+        },
+        {
+          "kind": "scenario",
+          "reference": "INV07_CreateInvoice_ActiveReservation"
         }
       ]
     },
@@ -810,6 +902,12 @@
       "allureExamples": [
         {
           "scenarioId": "INV08_DownloadInvoicePdf_BlobMissing"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "INV08_DownloadInvoicePdf_BlobMissing"
         }
       ]
     },
@@ -897,6 +995,16 @@
       "allureExamples": [
         {
           "scenarioId": "INV01_CreateOrder_04"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "flow",
+          "reference": "CreateOrder"
+        },
+        {
+          "kind": "scenario",
+          "reference": "INV01_CreateOrder_04"
         }
       ]
     },
@@ -1227,6 +1335,10 @@
         {
           "kind": "scenario",
           "reference": "PAY22-04"
+        },
+        {
+          "kind": "scenario",
+          "reference": "PAY07-02"
         }
       ]
     },
@@ -1255,6 +1367,12 @@
       "allureExamples": [
         {
           "scenarioId": "PAY08-01"
+        }
+      ],
+      "alternatives": [
+        {
+          "kind": "scenario",
+          "reference": "PAY08-04"
         }
       ]
     },

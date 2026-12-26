@@ -92,3 +92,25 @@ def test_webhook_projection_bounds_documented_signature(demo):
     assert projected["operationDescription"] == "Check the signed body."
     assert projected["parameterDescriptions"] == {"Stripe-Signature": "ą" * 256}
     assert projected["contentLimited"]
+
+
+def test_webhook_alternative_matches_question_and_condition(demo):
+    contract = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    case = next(d for d in demo.corpus.documents if d.kind == "scenario")
+    for doc in (contract, case):
+        doc.source.service = "payments"
+    contract.operation_id = "receiveStripeWebhook"
+    contract.payload["faqAliases"] = {
+        "signature": "What if a Stripe webhook has an invalid signature?"
+    }
+    contract.payload["faqAlternativeIds"] = {"signature": [case.id]}
+    case.title = "Reject a signature from another endpoint secret"
+    case.payload = {"operationIds": [contract.operation_id]}
+    question = "Stripe webhook with a bad signature"
+    assert webhook_evidence(question, [contract, case]) == [contract, case]
+    assert webhook_evidence("Stripe webhook with a missing signature", [contract, case]) == [
+        contract
+    ]
+    assert webhook_evidence(question, [contract]) == [contract]
+    case.source.snapshot_id = "stale"
+    assert webhook_evidence(question, [contract, case]) == [contract]
