@@ -166,3 +166,20 @@ class EvidencePlanner:
             sections=sections[:12],
             limitations=["Evidence view: extracted documentation; model synthesis is not enabled."],
         )
+
+
+def include_payment_artifact(plan: AnswerPlan, primary: Document) -> AnswerPlan:
+    """Present the reviewed artifact separately without altering the model's claims."""
+    if (
+        plan.status == "not_found"
+        or len(plan.sections) >= 12
+        or not any(s.type == "explanation" for s in plan.sections)
+        or any(
+            primary.source.id in s.source_ids or s.document_id == primary.id for s in plan.sections
+        )
+    ):
+        return plan
+    section = contract_section(primary)
+    if primary.kind == "scenario":
+        section = section.model_copy(update={"type": "scenario"})
+    return plan.model_copy(update={"sections": [*plan.sections, section]})

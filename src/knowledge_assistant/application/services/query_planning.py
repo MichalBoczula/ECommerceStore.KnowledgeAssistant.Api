@@ -92,6 +92,7 @@ class SearchTask:
     focus: str = ""
     operation: Document | None = None
     sections: tuple[str, ...] = ()
+    payment_artifact: Document | None = None
 
     def scoped_focus(self) -> str:
         # Keep verbatim clauses in the retrieval input, separate from the display text.
