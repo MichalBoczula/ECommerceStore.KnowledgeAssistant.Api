@@ -1,11 +1,11 @@
-"""Rescore a complete KA-40 capture locally. No retrieval or model calls."""
+"""Rescore a complete legacy or approved-source capture locally. No retrieval or model calls."""
 
 import argparse
 import json
 from pathlib import Path
 
 from knowledge_assistant.application.contracts import Answer
-from knowledge_assistant.application.evaluation.faq import faq_sources
+from knowledge_assistant.application.evaluation.faq import citation_runs, faq_sources
 from knowledge_assistant.application.services.dependency_answers import dependency_sources
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
 from knowledge_assistant.domain.faq import supporting_sources
@@ -21,6 +21,7 @@ def replay(args):
     original = {case["id"]: case for case in captured}
     if len(original) != len(captured) or original.keys() != suite.keys():
         raise ValueError("Capture and suite IDs differ")
+    original_targets = faq_sources(corpus)
     attach_faq(corpus, FaqCatalog.model_validate_json(args.catalog.read_bytes()))
     targets = faq_sources(corpus)
     by_id = {d.id: d for d in corpus.documents}
@@ -60,6 +61,9 @@ def replay(args):
             ):
                 raise ValueError(f"Unverified capture for {identity}")
         support = set()
+        matched_runs = {}
+        matched_targets = []
+        original_hit = None
         if query.service == "all":
             expected = set(case["expected"].split(", "))
             if expected != set(scopes[identity]):
@@ -68,13 +72,23 @@ def replay(args):
         else:
             key = identity.rsplit("-", 1)[0]
             group = targets[key]
+            if "legacy" in record:
+                if key not in original_targets:
+                    raise ValueError(f"Original FAQ bindings missing for {identity}")
+                original_hit = any(d.source.id in cited for d in original_targets[key])
+            matched_runs = {
+                run: case_id for run, case_id in citation_runs(group, by_id).items() if run in cited
+            }
             support = {d.source.id for d in supporting_sources(group[0], key, by_id)}
             if group[0].source.service != query.service:
                 raise ValueError(f"Wrong FAQ service for {identity}")
             legacy = any(pinned[i].path == case["expected"] for i in cited)
             primary = group[0].source.id in cited
-            approved = any(doc.source.id in cited for doc in group)
-        if legacy != record["hit"]:
+            matched_targets = [doc.source.id for doc in group if doc.source.id in cited]
+            approved = bool(matched_targets)
+        if original_hit is None:
+            original_hit = legacy
+        if original_hit != record["hit"] or legacy != record.get("legacy", legacy):
             raise ValueError(f"Original score mismatch for {identity}")
         rows.append(
             dict(
@@ -82,7 +96,11 @@ def replay(args):
                 service=query.service,
                 legacy=legacy,
                 primary=primary,
+                originalHit=original_hit,
                 anyApproved=approved,
+                anyEquivalent=approved or bool(matched_runs),
+                citedTargets=matched_targets,
+                citedRuns=matched_runs,
                 supportingRequired=len(support),
                 supportingCited=len(support & cited),
                 status=record["status"],
@@ -92,7 +110,10 @@ def replay(args):
     def totals(items):
         return {
             "total": len(items),
-            **{k: sum(r[k] for r in items) for k in ("legacy", "primary", "anyApproved")},
+            **{
+                k: sum(r[k] for r in items)
+                for k in ("legacy", "primary", "originalHit", "anyApproved", "anyEquivalent")
+            },
         }
 
     linked = [r for r in rows if r["supportingRequired"]]

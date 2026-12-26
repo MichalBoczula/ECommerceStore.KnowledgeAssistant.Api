@@ -1,10 +1,17 @@
+import json
+import runpy
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from knowledge_assistant.application.contracts import Query
-from knowledge_assistant.application.evaluation.faq import FaqEvaluation, evaluate_faq, faq_sources
+from knowledge_assistant.application.evaluation.faq import (
+    FaqEvaluation,
+    citation_runs,
+    evaluate_faq,
+    faq_sources,
+)
 from knowledge_assistant.application.services.context_expansion import expand_context
 from knowledge_assistant.domain.errors import EvidenceVerificationError
 from knowledge_assistant.domain.faq_relevance import preferred_match
@@ -155,3 +162,130 @@ def test_complementary_sources_are_required_but_not_substitutes(demo, order, com
     )
     attach_faq(corpus, catalog())
     assert "faqSupportingIds" not in primary.payload
+
+
+def linked_case(demo):
+    scenario = next(d for d in demo.corpus.documents if d.kind == "scenario")
+    run = next(d for d in demo.corpus.documents if d.kind == "execution")
+    scenario.operation_id = run.operation_id = "createMobilePhone"
+    run.source = scenario.source.model_copy(
+        update={"id": "run-source", "path": "allure-results/result.json"}
+    )
+    scenario.payload = {"executionDocumentIds": [run.id]}
+    run.payload = {"scenarioDocumentIds": [scenario.id], "status": "passed"}
+    return scenario, run
+
+
+def test_only_approved_scenario_can_delegate_to_its_run(demo):
+    scenario, run = linked_case(demo)
+    primary = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    primary.payload["faqSupportingIds"] = {"a": [scenario.id]}
+    primary.payload["faqAllureExamples"] = {
+        "a": [{"executionDocumentId": run.id, "coverage": "related"}]
+    }
+    by_id = {d.id: d for d in demo.corpus.documents}
+    assert citation_runs((primary,), by_id) == {}
+    assert citation_runs((primary, scenario), by_id) == {run.source.id: scenario.source.id}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "failed",
+        "skipped",
+        "one_way",
+        "ambiguous",
+        "missing",
+        "scenario",
+        "snapshot_id",
+        "service",
+        "commit_sha",
+        "bundle_sha256",
+        "operation",
+        "operations",
+        "unknown",
+    ],
+)
+def test_failed_or_unverified_run_is_not_equivalent(demo, change):
+    case, run = linked_case(demo)
+    if change in {"failed", "skipped"}:
+        run.payload["status"] = change
+    elif change == "one_way":
+        run.payload.pop("scenarioDocumentIds")
+    elif change == "ambiguous":
+        run.payload["scenarioDocumentIds"].append("other")
+    elif change == "missing":
+        case.payload.pop("executionDocumentIds")
+    elif change == "scenario":
+        run.kind = "scenario"
+    elif change == "operation":
+        run.operation_id = "different"
+    elif change == "operations":
+        run.payload["operationIds"] = [case.operation_id, "other"]
+    elif change == "unknown":
+        case.operation_id = run.operation_id = None
+    else:
+        setattr(run.source, change, "other")
+    assert not citation_runs((case,), {run.id: run})
+
+
+@pytest.mark.parametrize("capture", ["legacy", "approved"])
+def test_replay_checks_original_before_rescoring_only_cited_evidence(demo, tmp_path, capture):
+    corpus = demo.corpus
+    scenario, run = linked_case(demo)
+    scenario.payload["scenarioIds"] = ["verified"]
+    attach_faq(corpus, catalog(FLOW))
+    _, flow = faq_sources(corpus)["PROD-FAQ-01"]
+    identity = "PROD-FAQ-01-english"
+    path = tmp_path / f"{identity}.json"
+    args = SimpleNamespace(
+        corpus=tmp_path / "corpus.json",
+        catalog=tmp_path / "faq.json",
+        suite=tmp_path / "suite.json",
+        cases=tmp_path / "cases.json",
+        answers=tmp_path,
+        max_cases=1,
+        case_id=[],
+    )
+    args.corpus.write_text(corpus.model_dump_json(by_alias=True))
+    args.catalog.write_text(
+        catalog({"kind": "scenario", "reference": "verified"}).model_dump_json(by_alias=True)
+    )
+    args.suite.write_text(
+        json.dumps(
+            [{"id": "PROD-FAQ-01", "services": ["products"], "questions": {"english": QUESTION}}]
+        )
+    )
+    args.cases.write_text(
+        json.dumps([dict(id=identity, q=QUESTION, group="products", expected="other")])
+    )
+    section = dict(type="explanation", title="Title", content="Example", sourceIds=[flow.source.id])
+    answer = dict(
+        requestId="request",
+        snapshotId=corpus.snapshot_id,
+        service="products",
+        status="answered",
+        answerMode="model",
+        retrievalMode="local_keyword",
+        isDemo=corpus.is_demo,
+        sections=[section],
+        sources=[d.source.model_dump(mode="json", by_alias=True) for d in (flow, run, scenario)],
+        limitations=[],
+    )
+    record = dict(id=identity, answer=answer, status="answered", hit=capture == "approved")
+    if capture == "approved":
+        record["legacy"] = False
+    replay = runpy.run_path("scripts/replay-faq-citations.py")["replay"]
+    path.write_text(json.dumps(record))
+    initial = replay(args)
+    assert initial["originalHit"] == int(capture == "approved")
+    assert initial["anyEquivalent"] == 0
+    section["sourceIds"].append(run.source.id)
+    path.write_text(json.dumps(record))
+    updated = replay(args)
+    assert updated["anyApproved"] == 0 and updated["anyEquivalent"] == 1
+    assert updated["cases"][0]["citedRuns"] == {run.source.id: scenario.source.id}
+    record["hit"] = not record["hit"]
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="Original score mismatch"):
+        replay(args)

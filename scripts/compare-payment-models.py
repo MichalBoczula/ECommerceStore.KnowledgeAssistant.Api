@@ -7,7 +7,7 @@ from pathlib import Path
 from time import perf_counter
 
 from knowledge_assistant.application.errors import DependencyUnavailableError
-from knowledge_assistant.application.evaluation.faq import faq_sources
+from knowledge_assistant.application.evaluation.faq import citation_runs, faq_sources
 from knowledge_assistant.application.services.answer_assembler import assemble
 from knowledge_assistant.application.services.answer_mapping import map_answer
 from knowledge_assistant.application.services.claim_verification import review_local
@@ -23,7 +23,7 @@ from knowledge_assistant.infrastructure.retrieval.indexing_io import verified_co
 from knowledge_assistant.infrastructure.retrieval.local_retriever import LocalRetriever
 
 
-def generate(planner, query, docs, mapping, approved):
+def generate(planner, query, docs, mapping, approved, runs):
     start = perf_counter()
     try:
         plan = planner.plan_with_profile(query.question, docs, mapping)
@@ -33,6 +33,8 @@ def generate(planner, query, docs, mapping, approved):
         result = dict(
             status=answer.status,
             anyApproved=bool(approved & cited),
+            anyEquivalent=bool((approved | runs.keys()) & cited),
+            citedRuns={run: case for run, case in runs.items() if run in cited},
             answer=answer.model_dump(mode="json", by_alias=True),
         )
     except (EvidenceVerificationError, DependencyUnavailableError) as exc:
@@ -44,6 +46,7 @@ def compare(args):
     corpus = verified_corpus(args.corpus, args.ingestion_report)
     suite, _ = cases(args, corpus)
     targets = faq_sources(corpus)
+    by_id = {d.id: d for d in corpus.documents}
     if any(
         q.service != "payments" or key.rsplit("-", 1)[0] not in targets for key, q in suite.items()
     ):
@@ -71,12 +74,15 @@ def compare(args):
             docs = retriever.search(query)
             mapping = map_answer(query.question)
             context = build_context(query.question, docs, mapping)
-            approved = {d.source.id for d in targets[key.rsplit("-", 1)[0]]}
+            group = targets[key.rsplit("-", 1)[0]]
+            approved = {d.source.id for d in group}
+            runs = citation_runs(group, by_id)
             row = dict(
                 id=key,
                 question=query.question,
                 contextSha256=sha256(encoded(context.body)).hexdigest(),
                 approvedAvailable=bool(approved & context.source_ids),
+                equivalentAvailable=bool((approved | runs.keys()) & context.source_ids),
                 sourceIds=sorted(context.source_ids),
                 results={},
             )
@@ -84,7 +90,7 @@ def compare(args):
             for name, planner in reversed(planners) if index % 2 else planners:
                 # Give each planner the same prebuilt evidence, including truncation decisions.
                 planner.context_factory = lambda *_, fixed=context: fixed
-                result = generate(planner, query, docs, mapping, approved)
+                result = generate(planner, query, docs, mapping, approved, runs)
                 row["results"][name] = result
                 write_report(args.report, report)
                 if result.get("error") == "DependencyUnavailableError":

@@ -534,3 +534,37 @@ Seven previous first-place hits moved to second. No previous top-three hit
 left the top three. Multi-service questions have service-set expectations
 and are excluded from this document-rank calculation. Confirm generated
 answers and citations separately on DEV using the same model and snapshot.
+
+## KA-55 · Equivalent citations
+
+Use the original capture corpus with `scripts/replay-faq-citations.py`. The
+script verifies the recorded hit before comparing it with the current reviewed
+FAQ catalog. A legacy capture recorded a source path hit. Captures carrying
+a separate `legacy` field recorded an approved source ID hit, verified against
+the original corpus bindings. Only sources actually cited in answer sections
+count. Missing responses remain misses.
+
+| Field | Meaning |
+| --- | --- |
+| `originalHit` | Reproduced capture score under its original bindings |
+| `primary` | Citation of the canonical source |
+| `anyApproved` | Primary or explicitly reviewed FAQ alternative |
+| `anyEquivalent` | Approved citation or a verified passing execution of an approved scenario |
+| `citedTargets` | Cited approved source IDs in catalog order |
+| `citedRuns` | Cited execution source IDs mapped to the approved BDD source IDs |
+
+An eligible run must identify just one scenario, and that scenario must
+reference the run. Both records must agree on operation, service, snapshot,
+commit and bundle. A shared operation, a related Allure example or supporting
+material alone cannot satisfy this check. Cross-service questions retain the
+requirement to cite every expected service. No answer or citation is rewritten.
+
+Review alternatives per question. For example, the successful checkout test
+asserts zero remaining cart lines. The missing-product rejection also mentions
+the cart but describes a different branch. A passed execution establishes
+one observation. Use the contract for the complete HTTP interface and the
+judge for claim-level correctness and language quality.
+
+Refresh the corpus with the updated FAQ catalog to use new alternatives at
+runtime. The Payments comparison reports `equivalentAvailable` separately
+from actual citations. Running without `--live` only prepares inputs.
