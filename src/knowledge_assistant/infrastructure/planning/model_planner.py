@@ -132,11 +132,18 @@ class ModelPlanner:
             )
         foundry = self.settings.generation_mode == "foundry"
         kinds = {row["kind"] for row in context.body["evidence"]}
-        checkout = any(
-            row.get("operationId") == "createOrderCheckout" and row.get("service") == "payments"
+        payment_ops = {
+            row.get("operationId")
             for row in context.body["evidence"]
+            if row.get("service") == "payments"
+        }
+        instructions = build_prompt(
+            mapping,
+            kinds,
+            foundry=foundry,
+            checkout="createOrderCheckout" in payment_ops,
+            webhook="receiveStripeWebhook" in payment_ops,
         )
-        instructions = build_prompt(mapping, kinds, foundry=foundry, checkout=checkout)
         logger.info(
             "knowledge_prompt version=%s profile=%s cross_service=%s instruction_bytes=%d",
             VERSION,

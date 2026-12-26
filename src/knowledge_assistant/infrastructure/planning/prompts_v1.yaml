@@ -66,3 +66,11 @@ checkout: >-
   payment status and general money validation from provider restrictions.
   Distinguish accepted examples from universal rules. For VAT, report only
   documented effects. Never infer a rate or rounding formula from one example.
+  When explaining checkout eligibility or money, identify the relevant endpoint
+  and source of order data if documented. Cite the contract for those facts and
+  the policy or scenario for each business constraint.
+webhook: >-
+  Distinguish a browser redirect, webhook acknowledgement, session completion
+  and confirmed payment. Give the documented payment state and event when available.
+  Use signature requirements for verification questions. Cite the relevant event
+  scenario for the outcome. Never infer payment success from HTTP status alone.

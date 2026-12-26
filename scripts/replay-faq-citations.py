@@ -8,6 +8,7 @@ from knowledge_assistant.application.contracts import Answer
 from knowledge_assistant.application.evaluation.faq import faq_sources
 from knowledge_assistant.application.services.dependency_answers import dependency_sources
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
+from knowledge_assistant.domain.faq import supporting_sources
 from knowledge_assistant.domain.models import Corpus
 from knowledge_assistant.infrastructure.evaluation.judge import cases
 from knowledge_assistant.infrastructure.ingestion.faq import FaqCatalog, attach_faq
@@ -22,6 +23,7 @@ def replay(args):
         raise ValueError("Capture and suite IDs differ")
     attach_faq(corpus, FaqCatalog.model_validate_json(args.catalog.read_bytes()))
     targets = faq_sources(corpus)
+    by_id = {d.id: d for d in corpus.documents}
     pinned = {doc.source.id: doc.source for doc in corpus.documents}
     if len(pinned) != len(corpus.documents):
         raise ValueError("Duplicate source ID")
@@ -57,13 +59,16 @@ def replay(args):
                 )
             ):
                 raise ValueError(f"Unverified capture for {identity}")
+        support = set()
         if query.service == "all":
             expected = set(case["expected"].split(", "))
             if expected != set(scopes[identity]):
                 raise ValueError(f"Different service set for {identity}")
             legacy = primary = approved = expected <= {pinned[i].service for i in cited}
         else:
-            group = targets[identity.rsplit("-", 1)[0]]
+            key = identity.rsplit("-", 1)[0]
+            group = targets[key]
+            support = {d.source.id for d in supporting_sources(group[0], key, by_id)}
             if group[0].source.service != query.service:
                 raise ValueError(f"Wrong FAQ service for {identity}")
             legacy = any(pinned[i].path == case["expected"] for i in cited)
@@ -78,6 +83,8 @@ def replay(args):
                 legacy=legacy,
                 primary=primary,
                 anyApproved=approved,
+                supportingRequired=len(support),
+                supportingCited=len(support & cited),
                 status=record["status"],
             )
         )
@@ -88,7 +95,14 @@ def replay(args):
             **{k: sum(r[k] for r in items) for k in ("legacy", "primary", "anyApproved")},
         }
 
+    linked = [r for r in rows if r["supportingRequired"]]
+    complete = [r for r in linked if r["supportingRequired"] == r["supportingCited"]]
     return dict(
+        supporting=dict(
+            total=len(linked),
+            complete=len(complete),
+            completeWithoutApproved=sum(not r["anyApproved"] for r in complete),
+        ),
         snapshotId=corpus.snapshot_id,
         **totals(rows),
         byService={

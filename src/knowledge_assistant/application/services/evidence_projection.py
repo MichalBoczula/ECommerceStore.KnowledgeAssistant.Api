@@ -132,6 +132,27 @@ def project(doc: Document, question: str = "") -> dict:
                 continue
             entry["rules"].append(row)
     elif doc.kind == "api_contract":
+        if doc.source.service == "payments" and doc.operation_id in {
+            "createOrderCheckout",
+            "receiveStripeWebhook",
+        }:
+            operation = doc.payload.get("operation", {})
+            description = operation.get("description")
+            if isinstance(description, str) and description:
+                entry["operationDescription"] = snippet(description, 512)
+                limited |= entry["operationDescription"] != description
+            for param in operation.get("parameters") or []:
+                if not isinstance(param, dict) or (param.get("in"), param.get("name")) not in {
+                    ("header", "Stripe-Signature"),
+                    ("path", "order_id"),
+                }:
+                    continue
+                text = param.get("description")
+                if isinstance(text, str) and text:
+                    entry.setdefault("parameterDescriptions", {})[param["name"]] = snippet(
+                        text, 512
+                    )
+                    limited |= len(text.encode()) > 512
         if doc.source.service == "payments" and doc.operation_id == "createOrderCheckout":
             # The compact HTTP summary omits nested field descriptions.
             field = doc.payload.get("operation", {})

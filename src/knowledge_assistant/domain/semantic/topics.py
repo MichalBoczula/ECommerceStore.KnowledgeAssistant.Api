@@ -83,6 +83,8 @@ def topic_key(question: str, service: str) -> Key | None:
             or terms & {"catalog", "catalogue", "telefonu", "ids", "phones"}
         ):
             return None
+    if service == "payments" and webhook_topic(question):
+        return "receive", Concept("entity", "webhook", service)
     targets = _products(topics) if service == "products" else _payments(topics, terms)
     if len(targets) != 1:
         return None
@@ -163,3 +165,82 @@ def checkout_topic(question: str) -> str | None:
     if "tax" in topics:
         return "tax" if hosted or terms & {"order", "orders", "zamówienia", "stripe"} else None
     return "money" if hosted else None
+
+
+def webhook_topic(question: str) -> str | None:
+    """Match one payment lifecycle question. A session URL or creation alone is insufficient."""
+    if "/" in question or len(question) > 800:
+        return None
+    terms = set(words(question))
+    if terms & {
+        "compare",
+        "versus",
+        "vs",
+        "porównaj",
+        "refund",
+        "refunds",
+        "expired",
+        "expires",
+        "failed",
+        "failure",
+        "duplicate",
+        "redelivery",
+        "wygasła",
+        "odrzucona",
+        "expiry",
+        "expiration",
+        "replay",
+        "retry",
+        "invoice",
+        "faktura",
+    }:
+        return None
+    topics = business_topics(question, "payments")
+    if topics & {"direct_pay", "fulfillment", "invoice_recovery", "response_field"}:
+        return None
+    matches = set()
+    # A longer "event signature" match may consume the signature token.
+    bad_signature = "signature_problem" in topics or (
+        "signature" in terms and terms & {"wrong", "fails", "invalid", "missing", "bad"}
+    )
+    if bad_signature and terms & {"stripe", "webhook", "webhooka", "webhooks"}:
+        matches.add("signature")
+    if (
+        "unsettled" in topics
+        and ("completion" in topics or ("hosted" in topics and "completed" in terms))
+        and "delayed_success" not in topics
+        and terms
+        & {
+            "checkout",
+            "stripe",
+            "session",
+            "sesja",
+            "checkoutu",
+        }
+    ):
+        matches.add("unpaid")
+    if (
+        "delayed_success" in topics
+        and "unsettled" not in topics
+        and terms & {"stripe", "checkout", "webhook", "zdarzenie"}
+        and terms
+        & {
+            "success",
+            "successful",
+            "succeeds",
+            "succeeded",
+            "confirms",
+            "confirm",
+            "sukces",
+            "potwierdza",
+        }
+    ):
+        matches.add("async_success")
+    if (
+        topics & {"browser_return", "redirect"}
+        and terms & {"stripe", "checkout", "checkoutu", "płatności", "payment"}
+        and ("payment_state" in topics or terms & {"paid", "payment", "płatność", "opłacone"})
+        and not terms & {"url", "link", "where", "gdzie"}
+    ):
+        matches.add("browser")
+    return next(iter(matches)) if len(matches) == 1 else None

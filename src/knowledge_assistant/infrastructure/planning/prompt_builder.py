@@ -15,7 +15,12 @@ _TEMPLATES = yaml.safe_load(
 
 
 def build_prompt(
-    mapping: AnswerMapping, kinds: set[str], *, foundry: bool, checkout: bool = False
+    mapping: AnswerMapping,
+    kinds: set[str],
+    *,
+    foundry: bool,
+    checkout: bool = False,
+    webhook: bool = False,
 ) -> str:
     parts = [
         f"Answer profile {mapping.profile.value} ({VERSION}).",
@@ -34,6 +39,8 @@ def build_prompt(
         )
     if checkout:
         parts.append(_TEMPLATES["checkout"])
+    if webhook:
+        parts.append(_TEMPLATES["webhook"])
     if "validation" in kinds:
         parts.append(_TEMPLATES["validation"])
     if "api_contract" in kinds:

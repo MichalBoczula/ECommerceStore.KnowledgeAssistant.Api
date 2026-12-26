@@ -1,8 +1,8 @@
-"""Bind a checkout question to one reviewed group without using benchmark IDs."""
+"""Bind a Payments question to one reviewed group without using benchmark IDs."""
 
-from .faq import faq_aliases, question_key, supporting_sources
+from .faq import faq_aliases, faq_allure_examples, question_key, supporting_sources
 from .models import Document
-from .semantic.topics import checkout_topic
+from .semantic.topics import checkout_topic, webhook_topic
 
 
 def checkout_faq(question: str, primary: Document) -> str | None:
@@ -40,3 +40,54 @@ def checkout_evidence(
         return []
     support = supporting_sources(primary, key, by_id)
     return [primary, *support] if support else []
+
+
+def webhook_evidence(question: str, scoped: list[Document]) -> list[Document]:
+    """Use only the current service's reviewed aliases and explicit scenario links."""
+    topic = webhook_topic(question)
+    if not topic:
+        return []
+    contracts = [
+        d
+        for d in scoped
+        if d.kind == "api_contract"
+        and d.operation_id == "receiveStripeWebhook"
+        and d.source.service == "payments"
+    ]
+    if len(contracts) != 1:
+        return []
+    contract = contracts[0]
+    matches = [
+        (d, key)
+        for d in scoped
+        if d.source.service == contract.source.service
+        and d.source.snapshot_id == contract.source.snapshot_id
+        and (
+            d == contract
+            or (
+                d.kind == "scenario"
+                and contract.operation_id in (d.payload.get("operationIds") or [])
+            )
+        )
+        for key, alias in faq_aliases(d).items()
+        if webhook_topic(alias) == topic
+    ]
+    if len(matches) != 1:
+        return []
+    primary, key = matches[0]
+    documents = [primary, contract] if primary != contract else [contract]
+    # Scenario definitions describe expectations even when the execution is unavailable.
+    for ref in faq_allure_examples(primary).get(key, []):
+        if ref["coverage"] != "direct":
+            continue
+        cases = [
+            d
+            for d in scoped
+            if d.kind == "scenario"
+            and d.source.service == contract.source.service
+            and d.source.snapshot_id == contract.source.snapshot_id
+            and ref["scenarioId"] in (d.payload.get("scenarioIds") or [])
+        ]
+        if len(cases) == 1 and cases[0] not in documents:
+            documents.append(cases[0])
+    return documents
