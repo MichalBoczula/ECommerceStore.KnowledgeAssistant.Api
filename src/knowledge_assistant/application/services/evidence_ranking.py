@@ -12,6 +12,7 @@ from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 from .answer_mapping import AnswerMapping, Profile
 from .evidence_catalog import Intent
 from .evidence_projection import PRODUCT_DETAILS
+from .source_hierarchy import prioritize_sources
 
 
 def _reserved(question: str, documents: list[Document]) -> dict[str, int]:
@@ -75,6 +76,7 @@ def rank_evidence(
         return documents
     key = question_key(question)
     reserved = _reserved(question, documents)
+    exact = {d.id for d in documents if matches_faq(d, key)}
     profile = mapping.profile if mapping else None
     explicit = set(words(question))
     terms = {
@@ -123,6 +125,10 @@ def rank_evidence(
                 value += 2
         elif doc.kind == "flow" and profile in {Profile.FLOW, Profile.CROSS_SERVICE}:
             value += 8
-        return matches_faq(doc, key), reserved.get(doc.id, 0), value
+        return doc.id in exact, reserved.get(doc.id, 0), value
 
-    return [doc for _, doc in sorted(enumerate(documents), key=score, reverse=True)]
+    ranked = [doc for _, doc in sorted(enumerate(documents), key=score, reverse=True)]
+    protected = set(reserved) | exact
+    return prioritize_sources(
+        question, ranked, documents[0], requested, mapping, protected, explicit
+    )
