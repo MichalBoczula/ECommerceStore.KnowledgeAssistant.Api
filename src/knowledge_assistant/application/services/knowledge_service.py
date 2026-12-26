@@ -16,6 +16,7 @@ from knowledge_assistant.domain.models import Corpus, Document
 from knowledge_assistant.domain.semantic.conditions import interpret, matches
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
+from knowledge_assistant.domain.semantic.payment_focus import payment_focus
 from knowledge_assistant.domain.semantic.topics import (
     business_topics,
     price_writes,
@@ -37,7 +38,7 @@ from .cross_service import search_all
 from .dependency_answers import answer_dependencies
 from .documented_lookup import component_fields, component_plan, invoice_plan, order_lookup
 from .evidence_catalog import requests_endpoint_matrix
-from .evidence_planner import plan_api_lookup, recovered_contract
+from .evidence_planner import include_payment_artifact, plan_api_lookup, recovered_contract
 from .profiling import measure, route
 from .query_planning import SearchTask, choose_operation, polish_question
 from .retrieval_routing import ScopedSearch, trace
@@ -150,6 +151,8 @@ class KnowledgeService:
                 return follow.linked_tests(
                     selected, self.corpus.documents, query, self._limit(query)
                 )
+            if payment and docs:
+                docs = [payment, *(d for d in docs if d.id != payment.id)][: self._limit(query)]
             if relevant or preferred:
                 ranked = prioritize(docs, relevant, "validation" in mapping.sections)
                 if preferred and (ranked or product_scope):
@@ -240,10 +243,13 @@ class KnowledgeService:
             routing = build_query_plan(body, self.corpus, self.operations, follow)
             mapping = map_answer(body.question, routing)
         hints = ()
+        payment = None
         preferred = None
         product_scope = repeat_delete = False
         relevant = frozenset()
         if not follow and routing.route == "scoped" and not routing.candidates:
+            if body.service == "payments":
+                payment = payment_focus(body.question, self.corpus.documents, body.snapshot_id)
             key = topic_key(body.question, body.service)
             if key:
                 preferred = self.operations.hint(key, body.question)
@@ -296,7 +302,8 @@ class KnowledgeService:
                     )
                 return review_local(answer, [source], body.question)
         if (
-            not preferred
+            not payment
+            and not preferred
             and not relevant
             and not follow
             and isinstance(self.planner, Interpreter)
@@ -355,7 +362,7 @@ class KnowledgeService:
                 self._limit(body),
                 self.graph if routing.synthesize else None,
             )
-        task = SearchTask(body, body.service, sections=routing.sections)
+        task = SearchTask(body, body.service, sections=routing.sections, payment_artifact=payment)
         trace(self.retriever.mode, body.service, 1)
         search = ScopedSearch(task, retrieve)
         docs = search.initial()[: self._limit(body)]
@@ -429,6 +436,9 @@ class KnowledgeService:
             else:
                 plan = self.planner.plan(task.planning_question(), documents)
         with measure("assembly", task.service):
+            payment = task.payment_artifact
+            if payment and payment in documents and answer_mode == "model" and not lookup:
+                plan = include_payment_artifact(plan, payment)
             plan = add_allure_examples(body, documents, plan, operation_lookup=lookup is not None)
             answer = assemble(
                 body, documents, plan, answer_mode, self.retriever.mode, self.corpus.is_demo
