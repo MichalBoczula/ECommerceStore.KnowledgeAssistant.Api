@@ -396,3 +396,28 @@ def test_review_only_pairs_selected_bdd_with_its_own_failed_execution(demo, matc
     else:
         assert len(result.sections) == 1
         assert [s.id for s in result.sources] == [case.source.id]
+
+
+def test_judge_requires_the_exact_pinned_warning_for_legacy_orphan_links(demo):
+    from knowledge_assistant.application.evaluation.judge import evidence_packet
+    from knowledge_assistant.domain.dependency_graph import DependencyGraph
+
+    docs, plan = prepared(demo)
+    link = next(d for d in docs if d.kind == "operation_links")
+    link.payload["ingestionWarnings"] = [{"code": "unresolved_flow", "target": "MissingFlow"}]
+    corpus = demo.corpus.model_copy(update={"documents": docs})
+    graph = DependencyGraph(corpus)
+    q = Query(question=QUESTION, service="products", snapshot_id=corpus.snapshot_id)
+    result = answer(docs, plan)
+    assert {s.id for s in result.sources} == {
+        sid for section in result.sections for sid in section.source_ids
+    }
+    assert "limitationSources" not in evidence_packet(q, result, corpus, graph)
+    result.sections = [s for s in result.sections if link.source.id not in s.source_ids]
+    packet = evidence_packet(q, result, corpus, graph)
+    assert packet["limitationSources"][link.source.id] in result.limitations
+    with pytest.raises(EvidenceVerificationError):
+        evidence_packet(q, result.model_copy(update={"limitations": []}), corpus, graph)
+    link.payload.clear()
+    with pytest.raises(EvidenceVerificationError):
+        evidence_packet(q, result, corpus, graph)

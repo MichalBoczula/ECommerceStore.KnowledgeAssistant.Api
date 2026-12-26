@@ -114,3 +114,55 @@ def test_recovery_requires_unique_pinned_faq_even_when_retrieval_returns_contrac
     if expected == 200:
         assert res.json()["answerMode"] == "evidence" and res.json()["status"] == "partial"
         assert res.json()["sections"][0]["sourceIds"] == [doc.source.id]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Delete phone already inactive again what return?",
+        "Co zwróci ponowne usunięcie nieaktywnego telefonu?",
+    ],
+)
+@pytest.mark.parametrize("failure", ["selection", "format", "completion", "assembly", "scope"])
+def test_inactive_delete_recovers_only_a_verified_contract(demo, question, failure):
+    from knowledge_assistant.application.errors import AnswerAssemblyError
+    from knowledge_assistant.domain.errors import (
+        ModelCompletionError,
+        ModelFormatError,
+        ModelSelectionError,
+    )
+
+    class Broken:
+        mode = "model"
+
+        def plan(self, question, documents):
+            raise {
+                "selection": ModelSelectionError(),
+                "format": ModelFormatError(),
+                "completion": ModelCompletionError(),
+                "assembly": AnswerAssemblyError("wrong_source_type", "private"),
+                "scope": AnswerAssemblyError("invalid_evidence_scope", "private"),
+            }[failure]
+
+    corpus = demo.corpus.model_copy(deep=True)
+    doc = next(d for d in corpus.documents if d.kind == "api_contract")
+    doc.operation_id = "DeleteMobilePhone"
+    doc.payload.update(
+        operationId=doc.operation_id,
+        method="DELETE",
+        path="/mobile-phones/{id}",
+        operation={"description": "A repeated delete is a no-op."},
+    )
+    with TestClient(create_app(corpus=corpus, planner=Broken())) as api:
+        res = api.post(
+            "/api/v1/query", json=dict(question=question, service="products", snapshotId="demo-v1")
+        )
+    assert "private" not in res.text
+    if failure == "scope":
+        assert res.status_code == 503
+        return
+    assert res.status_code == 200
+    a = res.json()
+    assert a["status"] == "partial" and a["answerMode"] == "evidence"
+    assert a["sections"][0]["description"] == "A repeated delete is a no-op."
+    assert a["sections"][0]["sourceIds"] == [doc.source.id]

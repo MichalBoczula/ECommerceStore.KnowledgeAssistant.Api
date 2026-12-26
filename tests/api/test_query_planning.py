@@ -418,3 +418,56 @@ def test_multi_tests_recover_only_linked_scoped_scenarios_matching_constraint(de
         )
     )
     assert [s.id for s in answer.sources] == ["ok"]
+
+
+@pytest.mark.parametrize("condition", ["What if amount is 0?", "Co jeśli amount wynosi 0?"])
+def test_scoped_followup_finds_exact_example_and_reciprocal_run_beyond_top_k(demo, condition):
+    corpus = payments(demo)
+    for name, value in [
+        ("zero", "0."),
+        ("negative", "-1"),
+        ("fraction", "0.25"),
+        ("other", "10"),
+        ("run", None),
+        ("unlinked", None),
+    ]:
+        d = corpus.documents[0].model_copy(deep=True)
+        d.source.id = d.id = d.title = name
+        d.source.service = "payments"
+        d.kind = "scenario" if value else "execution"
+        d.operation_id = None
+        d.content = "Recorded"
+        d.payload = {"operationIds": ["payOrder"]}
+        if value:
+            d.payload.update(
+                steps=[{"type": "Action", "text": f"request with amount {value}"}],
+                executionDocumentIds=["run"],
+            )
+        else:
+            d.payload.update(scenarioDocumentIds=["zero"], status="passed")
+        corpus.documents.append(d)
+
+    class ContractsOnly:
+        mode = "azure_hybrid"
+
+        def search(self, query, limit):
+            return [d for d in corpus.documents if d.source.id == "payOrder"]
+
+    service = KnowledgeService(corpus, ContractsOnly(), EvidencePlanner())
+    q = Query(
+        question="Show related tests",
+        service="payments",
+        snapshot_id=corpus.snapshot_id,
+        conversation={
+            "service": "payments",
+            "snapshotId": corpus.snapshot_id,
+            "topic": "Payment",
+            "operationSourceIds": ["payOrder"],
+            "lastQuestion": condition,
+        },
+    )
+    result = service.query(q)
+    assert {s.id for s in result.sources} == {"zero", "run"}
+    assert result.conversation.last_question == condition
+    q.conversation.last_question = "What if amount is 777?"
+    assert service.query(q).status == "not_found"
