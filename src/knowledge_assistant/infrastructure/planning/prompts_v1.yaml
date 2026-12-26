@@ -14,6 +14,10 @@ common: >-
   faqMatch is a relevance hint only. Check the facts and cite the matching original
   source when using them. Cite the contract for HTTP details and policies for rules.
   Only executionStatus describes an observed run.
+  Use flows for documented process order, scenarios for expected branches and runs
+  for observed results. Match service, operation and conditions before citing.
+  Evidence order alone proves nothing. If applicable sources disagree, cite both,
+  explain the discrepancy and mark the unresolved part as partial.
 profiles:
   operation-explanation: >-
     Explain what the operation does and how to use it. Identify method and path when

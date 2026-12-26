@@ -178,3 +178,30 @@ set to the selected option's `sourceId`. The server recomputes the candidates
 and rejects a source outside the choices. No session is needed. A stale
 snapshot still returns 409. Explicit comparisons, operation references and
 single-service requests retain their existing handling.
+
+## KA-54 · Source hierarchy
+
+Before applying the model input byte limit, the planner promotes sources
+according to the requested claim. Exact FAQ matches and reviewed source groups
+retain their positions at the front. The next preferences apply only within
+the same service, snapshot and operation as the explicitly named contract
+or the leading retrieval result. Ambiguous anchors retain the original ranking.
+
+| Question | Preferred evidence |
+| --- | --- |
+| HTTP request, response or schema | OpenAPI contract |
+| Validation | Referenced policy for the operation |
+| Contract and validation | One of each, keeping the stronger match first |
+| Documented process | Flow description |
+| Expected behavior | BDD scenario matching the stated condition |
+| Observed result | Allure execution with a recorded status |
+
+For a question about a specific input, the matching example supports the
+primary source. For test questions, a scenario and a run are promoted as a
+pair only when the scenario lists the run and the run identifies that single
+scenario. Matching titles alone cannot establish that relationship.
+
+Ranking only rearranges retrieved evidence. It leaves citation checks and
+byte limits in place. The model is instructed to describe conflicting
+evidence and mark unresolved claims as partial. Compare model answers
+separately from local source ranks.
