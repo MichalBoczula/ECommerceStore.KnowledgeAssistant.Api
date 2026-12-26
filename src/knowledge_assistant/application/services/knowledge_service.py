@@ -1,5 +1,6 @@
 from dataclasses import replace
 from functools import cached_property
+from itertools import islice
 from time import monotonic
 
 from knowledge_assistant.domain.dependency_graph import DependencyGraph
@@ -12,6 +13,7 @@ from knowledge_assistant.domain.errors import (
 from knowledge_assistant.domain.faq import faq_aliases, question_key
 from knowledge_assistant.domain.faq_support import checkout_evidence
 from knowledge_assistant.domain.models import Corpus, Document
+from knowledge_assistant.domain.semantic.conditions import interpret, matches
 from knowledge_assistant.domain.semantic.normalization import normalize_question
 from knowledge_assistant.domain.semantic.operations import OperationMap
 from knowledge_assistant.domain.semantic.topics import (
@@ -84,6 +86,25 @@ class KnowledgeService:
             raise EvidenceVerificationError("Ambiguous snapshot document")
         return docs
 
+    @cached_property
+    def _scenarios(self) -> dict[tuple[str, str], list[Document]]:
+        index: dict[tuple[str, str], list[Document]] = {}
+        for doc in self._pinned.values():
+            if doc.kind == "scenario" and doc.source.snapshot_id == self.corpus.snapshot_id:
+                for op in doc.payload.get("operationIds") or []:
+                    if isinstance(op, str):
+                        index.setdefault((doc.source.service, op), []).append(doc)
+        return index
+
+    def _examples(self, question: str, operation: Document) -> list[Document]:
+        # Only supplement an independently resolved operation, never infer a link
+        # from a scenario title. Keep space for contracts and validation rules.
+        condition = interpret(question)
+        if not condition or not operation.operation_id:
+            return []
+        linked = self._scenarios.get((operation.source.service, operation.operation_id), [])
+        return list(islice((d for d in linked if matches(condition, d)), 2))
+
     def query(self, body: Query) -> Answer:
         if body.snapshot_id != self.corpus.snapshot_id:
             raise SnapshotNotActiveError()
@@ -116,6 +137,12 @@ class KnowledgeService:
             docs = self._retrieve(query, search_fn)
             if follow:
                 selected = follow.select(docs)
+                if follow.kind == "condition" and follow.operation:
+                    examples = self._examples(follow.constraint, follow.operation)
+                    if examples:
+                        return list(
+                            {d.id: d for d in [follow.operation, *examples, *selected]}.values()
+                        )[: self._limit(query)]
                 if follow.kind != "tests" or (selected and not follow.constraint):
                     return selected
                 # A top-k page may omit the exact example row or its execution.
@@ -133,7 +160,10 @@ class KnowledgeService:
                             or relevant.intersection(d.payload.get("operationIds") or [])
                         ]
                     bundle = checkout_evidence(body.question, preferred, self._pinned)
-                    ranked = list({d.id: d for d in [preferred, *bundle, *ranked]}.values())
+                    examples = self._examples(body.question, preferred)
+                    ranked = list(
+                        {d.id: d for d in [preferred, *bundle, *examples, *ranked]}.values()
+                    )
                 return ranked[: self._limit(query)]
             if hints:
                 pinned = [d for d in hints if d.source.service == query.service]

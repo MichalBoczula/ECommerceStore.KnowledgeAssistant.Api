@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from knowledge_assistant.domain.models import Document
+from knowledge_assistant.domain.semantic.conditions import interpret, matches
 
 from ..contracts import Answer, Conversation, Query
 from ..errors import ResourceNotFoundError, SnapshotNotActiveError
@@ -62,6 +63,12 @@ def intent(text: str) -> str:
     ):
         if pattern.fullmatch(q):
             return name
+    if (
+        "/" not in q
+        and re.match(r"^(?:what (?:happens )?(?:if|when)|co (?:jeśli|gdy|jeżeli)|gdy) ", q, re.I)
+        and interpret(q)
+    ):
+        return "condition"
     return ""
 
 
@@ -136,7 +143,12 @@ class FollowUp:
                 tests.append(doc)
         if not self.constraint:
             return tests
-        matching = [d for d in tests if _matches_constraint(d, self.constraint)]
+        condition = interpret(self.constraint)
+        matching = [
+            d
+            for d in tests
+            if (matches(condition, d) if condition else _matches_constraint(d, self.constraint))
+        ]
         cases = {d.id: d for d in matching if d.kind == "scenario"}
         return [
             d
@@ -238,7 +250,7 @@ def resolve(query: Query, docs: list[Document], mode: str, demo: bool) -> Follow
         operation,
         kind,
         candidates,
-        context.last_question,
+        query.question if kind == "condition" else context.last_question,
     )
 
 
@@ -269,6 +281,8 @@ def remember(query: Query, answer: Answer, follow: FollowUp | None, docs: list[D
     if len(identities) > 50 or any(len(i) > 200 for i in identities):
         return answer
     constraint = previous.last_question if previous else ""
+    if not previous and len(identities) == 1 and interpret(query.question):
+        constraint = query.question
     if follow and follow.kind in {"failure", "condition"}:
         constraint = query.question
     answer.conversation = Conversation(

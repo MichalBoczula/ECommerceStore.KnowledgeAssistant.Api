@@ -172,3 +172,41 @@ def test_secondary_roles_are_unique_snapshot_hints_only(demo, scope, question, m
     assert index(target).hint(key, "OtherOperation " + question) is None
     duplicate = contract(seed, "DuplicateOperation", path, scope, method)
     assert index(target, duplicate).hint(key, question) is None
+
+
+def test_condition_supplements_only_the_resolved_operation(demo):
+    seed = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    contract_doc = contract(seed, "CreateCustomer", "/customers", "users", "POST")
+
+    def case(name, operation="CreateCustomer", service="users", snapshot=None):
+        d = seed.model_copy(deep=True)
+        d.id = d.source.id = name
+        d.source.service = service
+        d.source.snapshot_id = snapshot or demo.corpus.snapshot_id
+        d.kind = "scenario"
+        d.operation_id = None
+        d.title = d.content = "Reject a null Individual"
+        d.payload = {"operationIds": [operation]}
+        return d
+
+    expected = case("linked")
+    documents = [
+        contract_doc,
+        case("update", "UpdateIndividualData"),
+        case("old", snapshot="old"),
+        case("other", service="products"),
+        expected,
+    ]
+    corpus = demo.corpus.model_copy(update={"documents": documents})
+    retrieval = Mock(mode="azure_hybrid")
+    retrieval.search.return_value = [contract_doc]
+    service = KnowledgeService(corpus, retrieval, EvidencePlanner(), max_candidates=2)
+    service._answer = Mock(return_value=Mock(status="answered"))
+    q = Query(
+        service="users",
+        question="Customer registration with individual: null?",
+        snapshot_id=corpus.snapshot_id,
+    )
+    service._query(q, None)
+    retrieval.search.assert_called_once_with(q, 2)
+    assert service._answer.call_args.args[1] == [contract_doc, expected]

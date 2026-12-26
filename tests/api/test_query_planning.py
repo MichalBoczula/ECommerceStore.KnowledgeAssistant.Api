@@ -298,6 +298,9 @@ def test_new_topic_replaces_old_operation_and_does_not_send_old_turns(demo):
     [
         ("What happens if it fails?", "declined"),
         ("A co jeśli amount wynosi 0?", "zero"),
+        ("Co gdy kwota wynosi zero?", "zero"),
+        ("What happens if amount <= 0?", "zero"),
+        ("What if amount is less than 1?", "zero"),
     ],
 )
 def test_followup_tests_keep_the_condition_and_do_not_use_run_status_as_coverage(
@@ -420,8 +423,19 @@ def test_multi_tests_recover_only_linked_scoped_scenarios_matching_constraint(de
     assert [s.id for s in answer.sources] == ["ok"]
 
 
-@pytest.mark.parametrize("condition", ["What if amount is 0?", "Co jeśli amount wynosi 0?"])
-def test_scoped_followup_finds_exact_example_and_reciprocal_run_beyond_top_k(demo, condition):
+@pytest.mark.parametrize(
+    "condition,expected",
+    [
+        ("What if amount is 0?", {"zero", "run"}),
+        ("Co jeśli amount wynosi 0?", {"zero", "run"}),
+        ("What if amount is zero?", {"zero", "run"}),
+        ("What if amount is below 0?", {"negative"}),
+        ("Co gdy kwota <= 0?", {"zero", "negative", "run"}),
+    ],
+)
+def test_scoped_followup_finds_exact_example_and_reciprocal_run_beyond_top_k(
+    demo, condition, expected
+):
     corpus = payments(demo)
     for name, value in [
         ("zero", "0."),
@@ -467,7 +481,7 @@ def test_scoped_followup_finds_exact_example_and_reciprocal_run_beyond_top_k(dem
         },
     )
     result = service.query(q)
-    assert {s.id for s in result.sources} == {"zero", "run"}
+    assert {s.id for s in result.sources} == expected
     assert result.conversation.last_question == condition
     q.conversation.last_question = "What if amount is 777?"
     assert service.query(q).status == "not_found"
