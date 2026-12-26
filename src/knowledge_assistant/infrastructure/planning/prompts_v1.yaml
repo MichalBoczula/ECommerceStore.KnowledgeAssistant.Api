@@ -73,8 +73,11 @@ checkout: >-
   When explaining checkout eligibility or money, identify the relevant endpoint
   and source of order data if documented. Cite the contract for those facts and
   the policy or scenario for each business constraint.
+  Separate timeout before and after acceptance. State each supported retry outcome.
 webhook: >-
   Distinguish a browser redirect, webhook acknowledgement, session completion
   and confirmed payment. Give the documented payment state and event when available.
   Use signature requirements for verification questions. Cite the relevant event
   scenario for the outcome. Never infer payment success from HTTP status alone.
+  Separate worker outcomes from webhook handling. Cite expected steps in order.
+  Describe local state changes separately from service calls.

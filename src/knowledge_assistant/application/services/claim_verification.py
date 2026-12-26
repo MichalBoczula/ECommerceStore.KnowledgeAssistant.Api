@@ -9,6 +9,7 @@ from knowledge_assistant.domain.models import Document
 
 from ..contracts import Answer, ExplanationSection
 from .dependency_answers import dependency_sources
+from .payment_outcomes import payment_summary
 from .query_planning import named_services, polish_question
 
 # These patterns can withhold prose. They can never authorize an integration.
@@ -62,6 +63,23 @@ def review_local(answer: Answer, documents: list[Document], question: str) -> An
             section.title = "Niepotwierdzona zależność" if pl else "Unverified dependency"
             section.content = note
             withheld = True
+        # A local expectation can be shown independently of a rejected integration.
+        # Never reinstate model text or infer a new edge from an artifact.
+        if section.content == note and answer.service == "payments":
+            cited = [
+                d
+                for d in documents
+                if d.source.id in section.source_ids
+                and d.source.service == answer.service
+                and d.source.snapshot_id == answer.snapshot_id
+            ]
+            if (
+                len(cited) == len(set(section.source_ids))
+                and (summary := payment_summary(question, cited, pl))
+                and not integration_text(summary)
+            ):
+                section.title = "Udokumentowane fakty" if pl else "Documented facts"
+                section.content = summary
     if withheld:
         answer.limitations = [*filtered, note]
         if answer.sections:

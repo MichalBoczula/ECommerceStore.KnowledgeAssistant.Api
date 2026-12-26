@@ -6,7 +6,7 @@ from knowledge_assistant.domain.faq import faq_aliases, matches_faq, question_ke
 from knowledge_assistant.domain.faq_support import checkout_faq, webhook_evidence
 from knowledge_assistant.domain.models import Document
 from knowledge_assistant.domain.semantic import words
-from knowledge_assistant.domain.semantic.payment_focus import payment_focus
+from knowledge_assistant.domain.semantic.payment_focus import payment_focus, payment_support
 from knowledge_assistant.domain.semantic.rewrite import lexical_query
 from knowledge_assistant.domain.text import FORMAT_TERMS, tokens
 
@@ -24,6 +24,7 @@ def _reserved(question: str, documents: list[Document]) -> dict[str, int]:
         focus := payment_focus(question, documents, first.source.snapshot_id)
     ):
         primary.add(focus.id)
+        supporting.update(d.id for d in payment_support(question, focus, documents))
     if (
         first.kind == "api_contract"
         and first.source.service == "products"
