@@ -133,3 +133,42 @@ def test_revision_and_top_variants_isolate_the_selected_operation(demo, number, 
         assert row["operationDescription"] == seed.title
         if target == history.operation_id:
             assert row["parameterDescriptions"] == {"pageSize": "Positive size"}
+
+
+@pytest.mark.parametrize(
+    "scope,question,method,path,other",
+    [
+        (
+            "users",
+            "Clear my favorites",
+            "DELETE",
+            "/favorites/clients/{id}",
+            "/favorites/clients/{id}/products/{productId}",
+        ),
+        ("invoices", "Invoice by order ID", "GET", "/invoices/by-order/{id}", "/invoices/{id}"),
+        ("invoices", "Invoice metadata by ID", "GET", "/invoices/{id}", "/invoices/{id}/pdf"),
+        ("invoices", "Order history", "GET", "/orders/client/{id}", "/orders/{id}"),
+        ("invoices", "Get order by order ID", "GET", "/orders/{id}", "/orders-documentation/flows"),
+    ],
+)
+def test_secondary_roles_are_unique_snapshot_hints_only(demo, scope, question, method, path, other):
+    seed = next(d for d in demo.corpus.documents if d.kind == "api_contract")
+    target = contract(seed, "ExpectedOperation", path, scope, method)
+    distractor = contract(seed, "OtherOperation", other, scope, method)
+    wrong_method = contract(seed, "PostOperation", path, scope, "POST")
+    stale = contract(seed, "OldOperation", path, scope, method)
+    stale.source.snapshot_id = "previous"
+    key = topic_key(question, scope)
+    assert key
+
+    def index(*docs):
+        return OperationMap(
+            demo.corpus.model_copy(update={"documents": [distractor, wrong_method, stale, *docs]})
+        )
+
+    assert index().hint(key, question) is None
+    assert index(target).hint(key, question) == target
+    assert not index(target).candidates(key, scope)
+    assert index(target).hint(key, "OtherOperation " + question) is None
+    duplicate = contract(seed, "DuplicateOperation", path, scope, method)
+    assert index(target, duplicate).hint(key, question) is None

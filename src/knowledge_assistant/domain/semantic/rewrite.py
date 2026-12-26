@@ -79,6 +79,12 @@ def lexical_query(question: str, service: str) -> str:
             entity = next(iter(matches))
             if entity.service == service:
                 entities.append(entity.name)
+    if (
+        service == "invoices"
+        and "invoice" in entities
+        and "eligibility" in business_topics(question, service)
+    ):
+        labels.insert(0, "invoice validation policy order status")
     for name in entities:
         if name + "s" == service and service in seen:
             continue

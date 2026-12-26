@@ -45,6 +45,8 @@ class SemanticDictionary:
             "invoices",
             "products_topics",
             "payments_topics",
+            "users_topics",
+            "invoices_topics",
         ):
             kind: Kind = {"actions": "action", "intents": "intent"}.get(file, "entity")
             if file.endswith("_topics"):
@@ -80,7 +82,9 @@ class SemanticDictionary:
                 return actions, " ".join(parts[size:])
         return frozenset(), command
 
-    def scan(self, kind: Kind, text: str) -> tuple[frozenset[Concept], ...]:
+    def scan(
+        self, kind: Kind, text: str, *, service: str | None = None
+    ) -> tuple[frozenset[Concept], ...]:
         """Longest phrase per position within one category, retaining ties."""
         parts = words(text)
         result = []
@@ -88,6 +92,8 @@ class SemanticDictionary:
         while start < len(parts):
             for end in range(min(start + self._width, len(parts)), start, -1):
                 matches = self._index.get((kind, parts[start:end]))
+                if matches and service:
+                    matches = frozenset(c for c in matches if c.service == service)
                 if matches:
                     result.append(matches)
                     start = end

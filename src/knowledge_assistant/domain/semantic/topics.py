@@ -1,7 +1,7 @@
 """Scoped business language for retrieval. Only a pinned contract can be a hint."""
 
 from ..models import Document
-from . import Concept, dictionary, words
+from . import Concept, account_topics, dictionary, words
 from .operations import Key, OperationMap
 
 
@@ -60,14 +60,17 @@ def _payments(topics: set[str], terms: set[str]) -> set[tuple[str, str]]:
 def business_topics(question: str, service: str) -> set[str]:
     return {
         concept.name
-        for group in dictionary.scan("topic", question)
+        for group in dictionary.scan("topic", question, service=service)
         for concept in group
-        if concept.service == service
     }
 
 
 def topic_key(question: str, service: str) -> Key | None:
-    if service not in {"products", "payments"} or "/" in question or len(question) > 800:
+    if (
+        service not in {"products", "payments", "users", "invoices"}
+        or "/" in question
+        or len(question) > 800
+    ):
         return None
     terms = set(words(question))
     if terms & {"compare", "versus", "vs", "porównaj", "różnica", "endpoints", "endpointy"}:
@@ -85,7 +88,12 @@ def topic_key(question: str, service: str) -> Key | None:
             return None
     if service == "payments" and webhook_topic(question):
         return "receive", Concept("entity", "webhook", service)
-    targets = _products(topics) if service == "products" else _payments(topics, terms)
+    if service == "users":
+        targets = account_topics.users(question, topics, terms)
+    elif service == "invoices":
+        targets = account_topics.invoices(question, topics)
+    else:
+        targets = _products(topics) if service == "products" else _payments(topics, terms)
     if len(targets) != 1:
         return None
     action, entity = targets.pop()
